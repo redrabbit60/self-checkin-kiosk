@@ -31,3 +31,15 @@ test('날짜·금액 표시', () => {
   assert.equal(formatDateTime('ko', 'bad', '10:00'), '');
   assert.equal(formatJpy(45600), '¥45,600');
 });
+
+test('서류 종류·사진 자리의 문구가 3개 언어에 모두 있음', async () => {
+  const { DOC_KINDS, SLOTS } = await import('./docKinds.js');
+  const keys = [...Object.values(DOC_KINDS), ...Object.values(SLOTS)].map((entry) => entry.labelKey);
+  assert.ok(keys.length >= 7);
+  for (const lang of LANGUAGES) for (const key of keys) assert.ok(String(MESSAGES[lang][key] ?? '').trim(), `${lang}.${key}`);
+});
+
+test('정해진 말: 직원은 「직원」(「스태프」 아님)', () => {
+  const text = Object.values(MESSAGES.ko).map((v) => (typeof v === 'function' ? v(3, 4, '10:00') : v)).join('\n');
+  assert.equal(text.includes('스태프'), false);
+});

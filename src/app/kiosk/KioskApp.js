@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { MESSAGES } from '@/lib/kiosk/messages';
+import { buildSubmission, previewUrlsOf } from '@/lib/kiosk/guestForm';
 import { isUsablePhone } from '@/lib/kiosk/lookup';
 import { nextStep } from '@/lib/kiosk/steps';
+import { prepareImage } from './imagePrep';
 import { INITIAL_STATE, kioskReducer } from './state';
 import { SCREENS, HandoffScreen } from './screens';
 
@@ -22,7 +24,20 @@ export default function KioskApp() {
   const idleTimer = useRef(null);
   const t = MESSAGES[state.lang || 'ko'];
 
-  const reset = useCallback(() => dispatch({ type: 'reset' }), []);
+  // 최신 상태 (비동기 처리와 타이머에서 읽음)
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  });
+  const photoNonce = useRef(0);
+
+  const revoke = (urls) => urls.forEach((url) => URL.revokeObjectURL(url));
+
+  // 처음으로: 입력·사진 미리보기·예약 내용·토큰을 모두 지움 (다음 손님에게 보이지 않게)
+  const reset = useCallback(() => {
+    revoke(previewUrlsOf(stateRef.current.guests));
+    dispatch({ type: 'reset' });
+  }, []);
 
   useEffect(() => {
     const arm = () => {
@@ -53,6 +68,65 @@ export default function KioskApp() {
         if (!data.success) return dispatch({ type: 'fail', error: t.errorNetwork });
         if (data.count === 0) return dispatch({ type: 'fail', error: t.errorNotFound });
         dispatch({ type: 'go', to: 'verify' });
+      } catch {
+        dispatch({ type: 'fail', error: t.errorNetwork });
+      }
+    },
+    // 이용자 목록의 변경. 지우거나 서류 종류를 바꿀 때는 그 사람의 사진 미리보기를 먼저 해제함
+    guestChange(change) {
+      const guest = stateRef.current.guests.find((d) => d.key === change.key);
+      if (guest && (change.type === 'remove' || (change.type === 'kind' && change.kind !== guest.kind))) revoke(previewUrlsOf([guest]));
+      dispatch({ type: 'guests', change });
+    },
+    async uploadPhoto(key, slot, file) {
+      const token = stateRef.current.token;
+      const guestIndex = stateRef.current.guests.findIndex((d) => d.key === key);
+      if (!token || guestIndex < 0) return;
+      let blob;
+      try {
+        blob = await prepareImage(file);
+      } catch {
+        return dispatch({ type: 'fail', error: t.photoFailed });
+      }
+      const previous = stateRef.current.guests[guestIndex]?.photos[slot];
+      if (previous) revoke([previous.previewUrl]);
+      const nonce = ++photoNonce.current;
+      dispatch({ type: 'guests', change: { type: 'photoStart', key, slot, nonce, previewUrl: URL.createObjectURL(blob) } });
+
+      const form = new FormData();
+      form.set('token', token);
+      form.set('slot', slot);
+      form.set('guestIndex', String(guestIndex));
+      form.set('file', blob, 'photo.jpg');
+      let photoId = null;
+      try {
+        const response = await fetch('/api/kiosk/id-cards/photo', { method: 'POST', body: form });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401 && data?.error?.startsWith('kiosk_')) return window.location.reload();
+        if (data.success) photoId = data.photoId;
+      } catch {
+        // 네트워크 오류: photoId 가 null 인 채로 실패 표시
+      }
+      dispatch({ type: 'guests', change: { type: 'photoDone', key, slot, nonce, photoId } });
+    },
+    async submitIdCards() {
+      if (state.busy) return;
+      dispatch({ type: 'busy' });
+      try {
+        const { data } = await postJson('/api/kiosk/id-cards', { token: state.token, guests: buildSubmission(state.guests) });
+        if (!data.success) return dispatch({ type: 'fail', error: t.errorNetwork });
+        dispatch({ type: 'go', to: 'agree' });
+      } catch {
+        dispatch({ type: 'fail', error: t.errorNetwork });
+      }
+    },
+    async submitAgree(signature) {
+      if (state.busy) return;
+      dispatch({ type: 'busy' });
+      try {
+        const { data } = await postJson('/api/kiosk/agree', { token: state.token, accepted: true, signature });
+        if (!data.success) return dispatch({ type: 'fail', error: t.errorNetwork });
+        dispatch({ type: 'go', to: 'payment' });
       } catch {
         dispatch({ type: 'fail', error: t.errorNetwork });
       }

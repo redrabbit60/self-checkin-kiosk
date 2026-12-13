@@ -4,25 +4,12 @@ import Image from 'next/image';
 import { LANGUAGE_CHOICES, LANGUAGE_PROMPT, MESSAGES } from '@/lib/kiosk/messages';
 import { formatDateTime, formatJpy } from '@/lib/kiosk/format';
 import { MIN_PHONE_DIGITS } from '@/lib/kiosk/lookup';
+import { AgreeScreen } from './AgreeScreen';
+import { IdCardsScreen } from './IdCardsScreen';
+import { ErrorLine, Heading, primaryButton, secondaryButton } from './ui';
 
-// 단계 → 화면. 뒤 단계(idCards·agree·payment)를 만들 때는 여기에 화면을 더하면 됨
+// 단계 → 화면. 단계를 더할 때는 steps.js 의 표와 여기에 화면을 더하면 됨
 // (steps.js 의 표에는 있어도 여기에 없는 단계는 HandoffScreen: 직원이 이어서 안내)
-
-const primaryButton = 'h-20 w-full rounded bg-ink-black px-8 text-2xl font-semibold text-white active:bg-graphite disabled:opacity-30';
-const secondaryButton = 'h-20 w-full rounded border-2 border-ink-black px-8 text-2xl font-semibold active:bg-mist-gray';
-
-function Heading({ title, hint }) {
-  return (
-    <header className="mb-10 flex flex-col gap-4">
-      <h1 className="text-4xl font-bold leading-tight">{title}</h1>
-      {hint && <p className="text-2xl leading-relaxed text-black/70">{hint}</p>}
-    </header>
-  );
-}
-
-function ErrorLine({ error }) {
-  return error ? <p role="alert" className="mt-6 rounded bg-error/[0.06] p-5 text-xl font-medium leading-relaxed text-error">{error}</p> : null;
-}
 
 function LanguageScreen({ actions }) {
   return (
@@ -151,9 +138,28 @@ export function HandoffScreen({ state, t, actions }) {
   );
 }
 
+// 2 단계에서 이 화면이 카드 결제 화면으로 바뀜. 지금은 직원이 결제를 받음
+// 직원이 결제를 받는 동안 보이는 화면. 처음으로 돌아가는 버튼은 두지 않음 (잘못 눌러 입력을 다시 하지 않도록. 2분 뒤에는 저절로 처음으로)
+function PaymentScreen({ state, t }) {
+  return (
+    <section className="my-auto flex flex-col items-center gap-8 text-center">
+      <h1 className="text-5xl font-bold leading-tight">{t.paymentTitle}</h1>
+      <p className="text-3xl leading-relaxed text-black/70">{t.paymentBody}</p>
+      {state.review && (
+        <p className="text-3xl font-semibold">
+          <span className="text-black/60">{t.paymentAmount}</span> {formatJpy(state.review.totalPriceJpy)}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export const SCREENS = {
   language: LanguageScreen,
   lookup: LookupScreen,
   verify: VerifyScreen,
-  review: ReviewScreen
+  review: ReviewScreen,
+  idCards: IdCardsScreen,
+  agree: AgreeScreen,
+  payment: PaymentScreen
 };

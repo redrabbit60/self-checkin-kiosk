@@ -1,7 +1,8 @@
 // 키오스크 화면의 상태와 이동 (steps.js 의 표가 허용한 이동만 받음)
+import { INITIAL_GUESTS, updateGuests } from '@/lib/kiosk/guestForm';
 import { FIRST_STEP, canTransition } from '@/lib/kiosk/steps';
 
-export const INITIAL_STATE = { step: FIRST_STEP, lang: null, phone: '', surname: '', token: null, review: null, error: null, busy: false };
+export const INITIAL_STATE = { step: FIRST_STEP, lang: null, phone: '', surname: '', token: null, review: null, guests: INITIAL_GUESTS, error: null, busy: false };
 
 export function kioskReducer(state, action) {
   switch (action.type) {
@@ -12,6 +13,9 @@ export function kioskReducer(state, action) {
       return canTransition(state.step, action.to) ? { ...state, ...action.patch, step: action.to, error: null, busy: false } : state;
     case 'setField':
       return { ...state, [action.field]: action.value, error: null };
+    // 신분증 화면의 이용자 목록 (사진 업로드 결과가 늦게 와도 오류 표시를 지우지 않음)
+    case 'guests':
+      return { ...state, guests: updateGuests(state.guests, action.change) };
     case 'busy':
       return { ...state, busy: true, error: null };
     case 'fail':
