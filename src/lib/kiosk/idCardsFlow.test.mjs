@@ -1,0 +1,152 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { memoryDb, memoryStore } from './__fixtures__/memoryIdDocs.mjs';
+import { submitAgreement, submitIdCards, uploadPhoto } from './idCardsFlow.js';
+import { MAX_FILES_PER_CHECKIN, MAX_PHOTO_BYTES } from './uploadRules.js';
+import { TERMS_VERSION } from './terms.js';
+import { deriveStep } from './steps.js';
+
+const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
+const dataUrl = `data:image/png;base64,${Buffer.from(PNG).toString('base64')}`;
+
+function setup(checkinOver = {}) {
+  const row = { id: 7, guestsJson: '[]', agreedAt: null, termsVersion: null, signaturePath: null, paidAt: null, completedAt: null, ...checkinOver };
+  const db = memoryDb([row]);
+  // checkin 은 읽을 때마다 DB 의 지금 값을 복사해 줌 (요청마다 DB 에서 새로 읽는 것과 같음)
+  return { db, store: memoryStore(), get checkin() { return { ...db.rows[0] }; } };
+}
+
+async function upload(ctx, slot = 'jp_id_card', guestIndex = 0, bytes = JPEG) {
+  return uploadPhoto({ store: ctx.store, checkin: ctx.checkin, slot, guestIndex, bytes });
+}
+
+test('사진 올리기: 체크인 폴더에 저장하고 파일 이름을 사진 ID 로 돌려줌', async () => {
+  const ctx = setup();
+  const result = await upload(ctx);
+  assert.equal(result.ok, true);
+  assert.match(result.photoId, /^jp_id_card-0-[0-9a-f]{16}\.jpg$/);
+  assert.equal(ctx.store.files.get(`checkins/7/${result.photoId}`).contentType, 'image/jpeg');
+});
+
+test('사진 올리기: 종류는 파일에 붙은 이름이 아니라 내용으로 정함', async () => {
+  const ctx = setup();
+  const result = await upload(ctx, 'passport', 1, PNG);
+  assert.match(result.photoId, /\.png$/);
+  assert.deepEqual(await upload(ctx, 'passport', 0, Buffer.from('<svg xmlns=')), { ok: false, error: 'bad_file_type', status: 415 });
+});
+
+test('사진 올리기: 모르는 자리·이용자 순번·빈 파일·너무 큰 파일은 거절', async () => {
+  const ctx = setup();
+  assert.equal((await upload(ctx, 'selfie')).error, 'bad_slot');
+  assert.equal((await upload(ctx, 'jp_id_card', 4)).error, 'bad_guest');
+  assert.equal((await upload(ctx, 'jp_id_card', 1.5)).error, 'bad_guest');
+  assert.equal((await upload(ctx, 'jp_id_card', 0, new Uint8Array())).error, 'empty_file');
+  const big = new Uint8Array(MAX_PHOTO_BYTES + 1);
+  big.set(JPEG);
+  assert.deepEqual(await upload(ctx, 'jp_id_card', 0, big), { ok: false, error: 'file_too_large', status: 413 });
+  assert.equal(ctx.store.files.size, 0);
+});
+
+test('사진 올리기: 한 체크인에 올려 둘 수 있는 수를 넘으면 거절', async () => {
+  const ctx = setup();
+  for (let i = 0; i < MAX_FILES_PER_CHECKIN; i++) ctx.store.files.set(`checkins/7/x${i}.jpg`, {});
+  assert.deepEqual(await upload(ctx), { ok: false, error: 'too_many_files', status: 429 });
+});
+
+test('이용자 저장: 모든 자리에 이 체크인의 사진이 있으면 guestsJson 에 적고 안 쓰는 사진은 지움', async () => {
+  const ctx = setup();
+  const before = (await upload(ctx)).photoId; // 다시 찍기 전의 사진
+  const retaken = (await upload(ctx)).photoId;
+  const result = await submitIdCards({ ...ctx, guests: [{ name: 'hong', kind: 'jp', photos: { jp_id_card: retaken } }] });
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(JSON.parse(ctx.checkin.guestsJson), [{ name: 'HONG', kind: 'jp', idNumber: null, photos: { jp_id_card: retaken } }]);
+  assert.deepEqual(await ctx.store.listFiles(7), [retaken]);
+  assert.equal(deriveStep(ctx.checkin), 'agree');
+  assert.notEqual(before, retaken);
+});
+
+test('이용자 저장: 같은 내용을 다시 보내도 같은 결과', async () => {
+  const ctx = setup();
+  const photoId = (await upload(ctx)).photoId;
+  const guests = [{ name: 'HONG', kind: 'jp', photos: { jp_id_card: photoId } }];
+  await submitIdCards({ ...ctx, guests });
+  const first = ctx.checkin.guestsJson;
+  assert.deepEqual(await submitIdCards({ ...ctx, guests }), { ok: true });
+  assert.equal(ctx.checkin.guestsJson, first);
+  assert.deepEqual(await ctx.store.listFiles(7), [photoId]);
+});
+
+test('이용자 저장: 빠진 자리·남의 체크인 사진·너무 많은 사람은 거절하고 DB 를 바꾸지 않음', async () => {
+  const ctx = setup();
+  const mine = (await upload(ctx)).photoId;
+  ctx.store.files.set('checkins/8/jp_id_card-0-aaaaaaaaaaaaaaaa.jpg', {}); // 다른 체크인의 파일
+  const cases = [
+    [[{ name: 'A', kind: 'jp', photos: { jp_id_card: mine, passport: mine } }], 'unexpected_slot'],
+    [[{ name: 'A', kind: 'jp', photos: {} }], 'missing_photo'],
+    [[{ name: 'A', kind: 'jp', photos: { jp_id_card: 'jp_id_card-0-aaaaaaaaaaaaaaaa.jpg' } }], 'foreign_photo'],
+    [[], 'no_guests'],
+    [Array.from({ length: 5 }, () => ({ name: 'A', kind: 'jp', photos: { jp_id_card: mine } })), 'too_many_guests']
+  ];
+  for (const [guests, error] of cases) {
+    assert.deepEqual(await submitIdCards({ ...ctx, guests }), { ok: false, error, status: 400 });
+  }
+  assert.equal(ctx.checkin.guestsJson, '[]');
+  assert.ok(ctx.store.files.has(`checkins/7/${mine}`), '거절했으면 파일도 그대로');
+});
+
+test('약관 동의: 이용자가 없으면 거절', async () => {
+  const ctx = setup();
+  assert.deepEqual(await submitAgreement({ ...ctx, accepted: true, signature: dataUrl }), { ok: false, error: 'guests_required', status: 409 });
+  assert.equal(ctx.store.files.size, 0);
+});
+
+async function withGuest() {
+  const ctx = setup();
+  const photoId = (await upload(ctx)).photoId;
+  await submitIdCards({ ...ctx, guests: [{ name: 'HONG', kind: 'jp', photos: { jp_id_card: photoId } }] });
+  ctx.photoId = photoId;
+  return ctx;
+}
+
+test('약관 동의: 동의 체크가 없거나 서명이 PNG 가 아니면 거절', async () => {
+  const ctx = await withGuest();
+  assert.equal((await submitAgreement({ ...ctx, accepted: false, signature: dataUrl })).error, 'not_accepted');
+  assert.equal((await submitAgreement({ ...ctx, accepted: 'true', signature: dataUrl })).error, 'not_accepted');
+  assert.equal((await submitAgreement({ ...ctx, accepted: true, signature: 'data:image/png;base64,AAAA' })).error, 'bad_signature');
+  assert.equal((await submitAgreement({ ...ctx, accepted: true, signature: undefined })).error, 'bad_signature');
+  assert.equal(ctx.checkin.agreedAt, null);
+});
+
+test('약관 동의: 서명을 비공개 폴더에 저장하고 동의 시각·약관의 판을 적음 → 결제 단계', async () => {
+  const ctx = await withGuest();
+  const now = new Date('2026-12-14T01:00:00Z');
+  assert.deepEqual(await submitAgreement({ ...ctx, accepted: true, signature: dataUrl, now }), { ok: true });
+  assert.equal(ctx.checkin.agreedAt, now);
+  assert.equal(ctx.checkin.termsVersion, TERMS_VERSION);
+  assert.match(ctx.checkin.signaturePath, /^checkins\/7\/signature-[0-9a-f]{16}\.png$/);
+  assert.equal(ctx.store.files.get(ctx.checkin.signaturePath).contentType, 'image/png');
+  assert.equal(deriveStep(ctx.checkin), 'payment');
+});
+
+test('약관 동의: 다시 서명하면 전의 서명 파일을 지우고 새 파일만 남김', async () => {
+  const ctx = await withGuest();
+  await submitAgreement({ ...ctx, accepted: true, signature: dataUrl });
+  const first = ctx.checkin.signaturePath;
+  await submitAgreement({ ...ctx, accepted: true, signature: dataUrl });
+  assert.notEqual(ctx.checkin.signaturePath, first);
+  assert.equal(ctx.store.files.has(first), false);
+  assert.equal(ctx.store.files.has(ctx.checkin.signaturePath), true);
+});
+
+test('이용자를 고치면 전의 동의·서명은 무효 (다시 서명해야 함). 서명 파일도 지움', async () => {
+  const ctx = await withGuest();
+  await submitAgreement({ ...ctx, accepted: true, signature: dataUrl });
+  const signature = ctx.checkin.signaturePath;
+  const next = (await upload(ctx, 'jp_id_card', 1)).photoId;
+  await submitIdCards({ ...ctx, guests: [{ name: 'HONG', kind: 'jp', photos: { jp_id_card: next } }] });
+  assert.equal(ctx.checkin.agreedAt, null);
+  assert.equal(ctx.checkin.signaturePath, null);
+  assert.equal(ctx.store.files.has(signature), false);
+  assert.equal(deriveStep(ctx.checkin), 'agree');
+});

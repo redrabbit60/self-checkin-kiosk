@@ -4,6 +4,7 @@ import { ATTEMPT_WINDOW_MS, evaluateLock } from './attempts.js';
 import { LOOKUP_STATUSES, findCandidates, lookupDates, matchSurname } from './lookup.js';
 import { buildReview } from './review.js';
 import { deriveStep } from './steps.js';
+import { verifyCheckinToken } from './token.js';
 
 const ATTEMPT_RETENTION_MS = 24 * 60 * 60 * 1000;
 
@@ -74,4 +75,17 @@ export async function loadCheckinView(checkinId) {
     language: checkin.language,
     review: buildReview({ booking: checkin.booking, space, optionsMaster, lang: checkin.language })
   };
+}
+
+/**
+ * 토큰이 가리키는 체크인 (결제가 끝났거나 완료된 체크인은 더 고칠 수 없음)
+ * @returns {Promise<{checkin: object} | {error: string, status: number}>}
+ */
+export async function loadOpenCheckin({ token, userId, secret, now = new Date() }) {
+  const verified = verifyCheckinToken(token, { userId, now, secret });
+  if (!verified) return { error: 'invalid_token', status: 401 };
+  const checkin = await db.bookingCheckin.findUnique({ where: { id: verified.checkinId } });
+  if (!checkin) return { error: 'not_found', status: 404 };
+  if (checkin.paidAt || checkin.completedAt) return { error: 'closed', status: 409 };
+  return { checkin };
 }

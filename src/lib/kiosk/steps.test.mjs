@@ -16,7 +16,11 @@ test('앞으로는 한 칸씩만', () => {
   assert.equal(canTransition('review', 'agree'), false);
 });
 
-test('뒤로는 본인 확인 전까지만, 처음으로는 어디서든', () => {
+test('뒤로는 본인 확인 전까지, 그리고 확인 ↔ 신분증 ↔ 동의 사이, 처음으로는 어디서든', () => {
+  assert.equal(canTransition('idCards', 'review'), true);
+  assert.equal(canTransition('agree', 'idCards'), true);
+  assert.equal(canTransition('agree', 'review'), false);
+  assert.equal(canTransition('payment', 'agree'), false);
   assert.equal(canTransition('verify', 'lookup'), true);
   assert.equal(canTransition('lookup', 'language'), true);
   assert.equal(canTransition('review', 'verify'), false);

@@ -1,15 +1,15 @@
 // 키오스크 체크인의 단계 모델 (순수 함수: 서버·화면·테스트 공용)
 // 단계를 따로 저장하지 않고, 아래 표(STEP_TABLE)가 단계 순서와 이동 가능한 곳을 한곳에 가진다.
-// 화면이 아직 없는 단계(idCards·agree·payment)는 화면 표(src/app/kiosk/screens.js 의 SCREENS)에 화면만 더하면 이어진다.
+// 화면이 아직 없는 단계는 화면 표(src/app/kiosk/screens.js 의 SCREENS)에 화면만 더하면 이어진다.
 
 export const STEP_TABLE = {
   language: { next: 'lookup', back: null },
   lookup: { next: 'verify', back: 'language' },
   verify: { next: 'review', back: 'lookup' },
-  // 본인 확인이 끝난 뒤에는 뒤로 갈 수 없음 (다시 하려면 처음부터)
+  // 본인 확인이 끝난 뒤에는 확인 → 신분증 → 동의 사이에서만 오갈 수 있음 (본인 확인 화면으로는 못 돌아가고, 다시 하려면 처음부터)
   review: { next: 'idCards', back: null },
-  idCards: { next: 'agree', back: null },
-  agree: { next: 'payment', back: null },
+  idCards: { next: 'agree', back: 'review' },
+  agree: { next: 'payment', back: 'idCards' },
   payment: { next: 'done', back: null },
   done: { next: null, back: null }
 };
@@ -53,7 +53,8 @@ export function deriveStep(checkin) {
   return 'review';
 }
 
-function parseGuests(json) {
+/** guestsJson 을 배열로 (깨졌거나 배열이 아니면 빈 배열) */
+export function parseGuests(json) {
   try {
     const parsed = JSON.parse(json || '[]');
     return Array.isArray(parsed) ? parsed : [];
