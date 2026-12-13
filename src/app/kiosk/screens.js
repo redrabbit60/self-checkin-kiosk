@@ -6,7 +6,7 @@ import { formatDateTime, formatJpy } from '@/lib/kiosk/format';
 import { MIN_PHONE_DIGITS } from '@/lib/kiosk/lookup';
 
 // 단계 → 화면. 뒤 단계(idCards·agree·payment)를 만들 때는 여기에 화면을 더하면 됨
-// (steps.js 의 표에는 있어도 여기에 없는 단계는 HandoffScreen: 스태프가 이어서 안내)
+// (steps.js 의 표에는 있어도 여기에 없는 단계는 HandoffScreen: 직원이 이어서 안내)
 
 const primaryButton = 'h-20 w-full rounded bg-ink-black px-8 text-2xl font-semibold text-white active:bg-graphite disabled:opacity-30';
 const secondaryButton = 'h-20 w-full rounded border-2 border-ink-black px-8 text-2xl font-semibold active:bg-mist-gray';

@@ -19,8 +19,8 @@ export const viewport = {
 export default function KioskLayout({ children }) {
   return (
     <html lang="ko" className={`${FONT_VARIABLES} h-full antialiased`}>
-      <body className="theme-light min-h-full select-none touch-manipulation">
-        <main className="mx-auto flex min-h-dvh w-full max-w-[820px] flex-col px-10 py-12">{children}</main>
+      <body className="min-h-full select-none touch-manipulation">
+        <main className="theme-light mx-auto flex min-h-dvh w-full max-w-[820px] flex-col px-10 py-12">{children}</main>
       </body>
     </html>
   );
