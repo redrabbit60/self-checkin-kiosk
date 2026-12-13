@@ -80,6 +80,11 @@ export const MESSAGES = {
     paymentTitle: '결제는 직원이 도와드립니다',
     paymentBody: '직원을 불러 주세요. 카드 또는 현금으로 결제하실 수 있습니다.',
     paymentAmount: '결제 금액',
+    paymentExpiredTitle: '직원에게 문의해 주세요',
+    paymentExpiredBody: '기다리시는 동안 화면의 연결이 끊어졌습니다. 직원에게 말씀해 주시면 결제를 이어서 도와드립니다.',
+    doneTitle: '수속이 완료되었습니다',
+    doneThanks: '감사합니다. 즐거운 시간 보내십시오.',
+    doneBody: '직원이 자리까지 안내해 드립니다.',
     quantity: (qty) => `${qty}개`,
     dateTime: (month, day, time) => `${month}월 ${day}일 ${time}`
   },
@@ -151,6 +156,11 @@ export const MESSAGES = {
     paymentTitle: 'お支払いはスタッフが承ります',
     paymentBody: 'スタッフをお呼びください。カードまたは現金でお支払いいただけます。',
     paymentAmount: 'お支払い金額',
+    paymentExpiredTitle: 'スタッフにお声がけください',
+    paymentExpiredBody: 'お待ちいただいている間に、画面の接続が切れました。スタッフにお知らせいただければ、お支払いを続けてご案内します。',
+    doneTitle: '手続きが完了しました',
+    doneThanks: 'ありがとうございました。どうぞごゆっくりお過ごしください。',
+    doneBody: 'スタッフがお席までご案内します。',
     quantity: (qty) => `${qty}個`,
     dateTime: (month, day, time) => `${month}月${day}日 ${time}`
   },
@@ -222,6 +232,11 @@ export const MESSAGES = {
     paymentTitle: 'Our staff will take your payment',
     paymentBody: 'Please call our staff. You can pay by card or cash.',
     paymentAmount: 'Amount due',
+    paymentExpiredTitle: 'Please ask our staff',
+    paymentExpiredBody: 'This screen lost its connection while you were waiting. Please tell our staff, and they will continue with your payment.',
+    doneTitle: 'Check-in complete',
+    doneThanks: 'Thank you. Enjoy your stay.',
+    doneBody: 'Our staff will guide you to your space.',
     quantity: (qty) => `× ${qty}`,
     dateTime: (month, day, time) => `${MONTH_SHORT_EN[month - 1]} ${day}, ${time}`
   }

@@ -2,7 +2,7 @@
 import { INITIAL_GUESTS, updateGuests } from '@/lib/kiosk/guestForm';
 import { FIRST_STEP, canTransition } from '@/lib/kiosk/steps';
 
-export const INITIAL_STATE = { step: FIRST_STEP, lang: null, phone: '', surname: '', token: null, review: null, guests: INITIAL_GUESTS, error: null, busy: false };
+export const INITIAL_STATE = { step: FIRST_STEP, lang: null, phone: '', surname: '', token: null, review: null, guests: INITIAL_GUESTS, error: null, busy: false, waitExpired: false };
 
 export function kioskReducer(state, action) {
   switch (action.type) {
@@ -16,6 +16,9 @@ export function kioskReducer(state, action) {
     // 신분증 화면의 이용자 목록 (사진 업로드 결과가 늦게 와도 오류 표시를 지우지 않음)
     case 'guests':
       return { ...state, guests: updateGuests(state.guests, action.change) };
+    // 결제를 기다리는 동안 토큰이 끊김 (직원에게 문의하는 화면으로. 더 묻지 않음)
+    case 'waitExpired':
+      return { ...state, waitExpired: true };
     case 'busy':
       return { ...state, busy: true, error: null };
     case 'fail':

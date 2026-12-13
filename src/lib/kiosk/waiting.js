@@ -1,0 +1,27 @@
+// 결제를 기다리는 동안의 키오스크 동작 규칙 (순수 함수: 화면·테스트 공용)
+
+// 결제 대기 화면이 서버에 묻는 간격
+export const POLL_INTERVAL_MS = 5 * 1000;
+// 완료 화면에서 처음 화면으로 돌아가기까지
+export const DONE_RESET_MS = 60 * 1000;
+
+/**
+ * 2분 동안 만지지 않아도 처음으로 돌아가지 않는 상태
+ * 결제 대기 중에는 손님이 직원을 기다리므로 화면을 지우지 않음. 토큰이 끊긴 뒤에는 풀림 (직원이 이어서 처리하므로 다음 손님에게 보이지 않게 지움)
+ */
+export function isIdleExempt(state) {
+  return state.step === 'payment' && !state.waitExpired;
+}
+
+/**
+ * /api/kiosk/state 의 응답을 결제 대기 화면의 다음 동작으로
+ * - done: 직원이 결제를 받음
+ * - expired: 토큰이 만료됐거나 체크인을 찾을 수 없음 (직원에게 문의)
+ * - wait: 그대로 기다림 (통신 오류도 여기: 다음 주기에 다시 물음)
+ */
+export function interpretStateResponse({ status, data }) {
+  if (status === 401 && data?.error === 'invalid_token') return 'expired';
+  if (status === 404) return 'expired';
+  if (status === 200 && data?.success && data.step === 'done') return 'done';
+  return 'wait';
+}
