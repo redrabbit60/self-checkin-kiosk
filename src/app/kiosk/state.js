@@ -11,6 +11,9 @@ export function kioskReducer(state, action) {
       return INITIAL_STATE;
     case 'go':
       return canTransition(state.step, action.to) ? { ...state, ...action.patch, step: action.to, error: null, busy: false } : state;
+    // 본인 확인 직후, 서버가 이미 결제 대기·완료라고 한 체크인은 그 단계로 바로 감
+    case 'resume':
+      return { ...state, ...action.patch, step: action.to, error: null, busy: false };
     case 'setField':
       return { ...state, [action.field]: action.value, error: null };
     // 신분증 화면의 이용자 목록 (사진 업로드 결과가 늦게 와도 오류 표시를 지우지 않음)

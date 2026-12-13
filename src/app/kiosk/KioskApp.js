@@ -11,6 +11,7 @@ import { INITIAL_STATE, kioskReducer } from './state';
 import { SCREENS, HandoffScreen } from './screens';
 
 // 2분 동안 아무것도 누르지 않으면 입력을 모두 지우고 처음 화면으로 (결제를 기다리는 동안은 제외: waiting.js 의 isIdleExempt)
+const RESUME_STEPS = ['payment', 'done'];
 const IDLE_MS = 2 * 60 * 1000;
 
 async function postJson(url, body) {
@@ -167,7 +168,9 @@ export default function KioskApp() {
         if (status === 429) return dispatch({ type: 'fail', error: t.errorLocked(Math.max(1, Math.ceil((data.retryAfterSec || 60) / 60))) });
         if (status === 404) return dispatch({ type: 'fail', error: t.errorNotFound });
         if (!data.success) return dispatch({ type: 'fail', error: t.errorNetwork });
-        dispatch({ type: 'go', to: 'review', patch: { token: data.token, review: data.review, surname: '' } });
+        // 이미 결제 대기·완료인 체크인은 그 화면으로 (신분증·서명은 서버에 있어 다시 받지 않음). 그 앞 단계는 확인 화면부터 다시
+        const patch = { token: data.token, review: data.review, surname: '' };
+        dispatch(RESUME_STEPS.includes(data.step) ? { type: 'resume', to: data.step, patch } : { type: 'go', to: 'review', patch });
       } catch {
         dispatch({ type: 'fail', error: t.errorNetwork });
       }
