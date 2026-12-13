@@ -98,3 +98,27 @@ test('이용자 검사: 이름과 종류', () => {
   assert.deepEqual(validateGuests([guest({ kind: 'zzz' })], ok), { ok: false, error: 'bad_kind' });
   assert.deepEqual(validateGuests([null], ok), { ok: false, error: 'bad_name' });
 });
+
+test('신분증 번호 이어받기: 이름·종류가 같은 사람만, 같은 사람이 둘이면 앞에서부터 하나씩', async () => {
+  const { carryOverIdNumbers, allIdNumbersEntered, withIdNumbers } = await import('./guests.js');
+  const before = [
+    { name: 'A', kind: 'jp', idNumber: '111', photos: {} },
+    { name: 'A', kind: 'jp', idNumber: '222', photos: {} },
+    { name: 'B', kind: 'jp', idNumber: null, photos: {} },
+    { name: 'C', kind: 'kr', idNumber: '333', photos: {} }
+  ];
+  const next = [
+    { name: 'C', kind: 'intl', idNumber: null, photos: {} },
+    { name: 'A', kind: 'jp', idNumber: null, photos: {} },
+    { name: 'B', kind: 'jp', idNumber: null, photos: {} },
+    { name: 'A', kind: 'jp', idNumber: null, photos: {} },
+    { name: 'A', kind: 'jp', idNumber: null, photos: {} }
+  ];
+  assert.deepEqual(carryOverIdNumbers(next, before).map((d) => d.idNumber), [null, '111', null, '222', null]);
+  assert.deepEqual(before.map((d) => d.idNumber), ['111', '222', null, '333'], '받은 목록은 바꾸지 않음');
+
+  assert.deepEqual(withIdNumbers(next.slice(0, 2), ['X', null]).map((d) => d.idNumber), ['X', null]);
+  assert.equal(allIdNumbersEntered([]), false);
+  assert.equal(allIdNumbersEntered([{ idNumber: 'X' }, { idNumber: '' }]), false);
+  assert.equal(allIdNumbersEntered([{ idNumber: 'X' }, { idNumber: 'Y' }]), true);
+});

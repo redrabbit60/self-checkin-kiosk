@@ -150,3 +150,46 @@ test('이용자를 고치면 전의 동의·서명은 무효 (다시 서명해�
   assert.equal(ctx.store.files.has(signature), false);
   assert.equal(deriveStep(ctx.checkin), 'agree');
 });
+
+test('이용자 다시 저장: 이름·서류 종류가 그대로인 사람의 신분증 번호(직원이 넣은 값)는 이어 받고, 바뀐 사람은 비움', async () => {
+  const ctx = await withGuest();
+  const second = (await upload(ctx, 'jp_id_card', 1)).photoId;
+  await submitIdCards({ ...ctx, guests: [
+    { name: 'HONG', kind: 'jp', photos: { jp_id_card: ctx.photoId } },
+    { name: 'KIM', kind: 'jp', photos: { jp_id_card: second } }
+  ] });
+  const staffEntered = JSON.parse(ctx.checkin.guestsJson).map((d, i) => ({ ...d, idNumber: `NO-${i}` }));
+  ctx.db.rows[0] = { ...ctx.db.rows[0], guestsJson: JSON.stringify(staffEntered) };
+
+  const retaken = (await upload(ctx, 'jp_id_card', 0)).photoId;
+  const result = await submitIdCards({ ...ctx, guests: [
+    { name: 'hong', kind: 'jp', photos: { jp_id_card: retaken } },
+    { name: 'KIM', kind: 'kr', photos: { kr_id_card: (await upload(ctx, 'kr_id_card', 1)).photoId, support_doc: (await upload(ctx, 'support_doc', 1)).photoId, passport: (await upload(ctx, 'passport', 1)).photoId } }
+  ] });
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(JSON.parse(ctx.checkin.guestsJson).map((d) => d.idNumber), ['NO-0', null]);
+});
+
+test('결제를 받은 체크인은 이용자·동의의 저장을 거절 (409 already_completed). 기록은 바꾸지 않음', async () => {
+  const ctx = await withGuest();
+  await submitAgreement({ ...ctx, accepted: true, signature: dataUrl });
+  ctx.db.rows[0] = { ...ctx.db.rows[0], paidAt: new Date(), completedAt: new Date() };
+  const before = ctx.checkin;
+  const photoId = (await upload(ctx, 'jp_id_card', 1)).photoId;
+  const rejected = { ok: false, error: 'already_completed', status: 409 };
+  assert.deepEqual(await submitIdCards({ ...ctx, guests: [{ name: 'LEE', kind: 'jp', photos: { jp_id_card: photoId } }] }), rejected);
+  assert.deepEqual(await submitAgreement({ ...ctx, accepted: true, signature: dataUrl }), rejected);
+  assert.deepEqual(ctx.checkin, before);
+});
+
+test('결제를 받은 순간과 겹친 저장은 쓰는 쪽의 조건에서 막힘 (읽을 때는 아직 열려 있던 체크인)', async () => {
+  const ctx = await withGuest();
+  const stale = ctx.checkin; // 고객 요청이 읽은 값
+  ctx.db.rows[0] = { ...ctx.db.rows[0], paidAt: new Date(), completedAt: new Date() }; // 그 사이에 직원이 결제를 받음
+  const photoId = (await upload({ ...ctx, checkin: stale }, 'jp_id_card', 1)).photoId;
+  const before = ctx.checkin.guestsJson;
+  assert.equal((await submitIdCards({ db: ctx.db, store: ctx.store, checkin: stale, guests: [{ name: 'LEE', kind: 'jp', photos: { jp_id_card: photoId } }] })).error, 'already_completed');
+  assert.equal((await submitAgreement({ db: ctx.db, store: ctx.store, checkin: stale, accepted: true, signature: dataUrl })).error, 'already_completed');
+  assert.equal(ctx.checkin.guestsJson, before);
+  assert.deepEqual((await ctx.store.listFiles(7)).filter((n) => n.startsWith('signature-')), [], '쓰지 않은 서명 파일은 지움');
+});

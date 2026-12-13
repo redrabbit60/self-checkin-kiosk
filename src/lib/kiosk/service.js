@@ -86,6 +86,6 @@ export async function loadOpenCheckin({ token, userId, secret, now = new Date() 
   if (!verified) return { error: 'invalid_token', status: 401 };
   const checkin = await db.bookingCheckin.findUnique({ where: { id: verified.checkinId } });
   if (!checkin) return { error: 'not_found', status: 404 };
-  if (checkin.paidAt || checkin.completedAt) return { error: 'closed', status: 409 };
+  if (checkin.paidAt || checkin.completedAt) return { error: 'already_completed', status: 409 };
   return { checkin };
 }

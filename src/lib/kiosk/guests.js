@@ -59,3 +59,29 @@ export function validateGuests(input, ownedPhotoIds) {
   }
   return { ok: true, guests, photoIds: [...used] };
 }
+
+/**
+ * 고객이 목록을 다시 보냈을 때, 이름·서류 종류가 그대로인 사람의 신분증 번호(직원이 넣은 값)를 이어 받음
+ * 같은 이름·종류가 둘 이상이면 앞에서부터 하나씩 짝지음
+ * @param {object[]} guests validateGuests 가 만든 목록
+ * @param {object[]} previous 지금 저장된 목록
+ */
+export function carryOverIdNumbers(guests, previous) {
+  const pool = previous.filter((d) => d && typeof d.idNumber === 'string' && d.idNumber !== '');
+  return guests.map((guest) => {
+    const index = pool.findIndex((d) => d.name === guest.name && d.kind === guest.kind);
+    if (index < 0) return guest;
+    const [match] = pool.splice(index, 1);
+    return { ...guest, idNumber: match.idNumber };
+  });
+}
+
+/** 직원이 넣은 신분증 번호를 이용자 순서대로 덮어씀 (null 이면 지움) */
+export function withIdNumbers(guests, numbers) {
+  return guests.map((guest, index) => ({ ...guest, idNumber: numbers[index] ?? null }));
+}
+
+/** 이용자가 1명 이상이고 모두 신분증 번호가 있는지 */
+export function allIdNumbersEntered(guests) {
+  return guests.length > 0 && guests.every((d) => typeof d?.idNumber === 'string' && d.idNumber !== '');
+}
