@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LANGUAGES, MESSAGES } from './messages.js';
+import { formatDateTime, formatJpy } from './format.js';
+
+test('3개 언어가 같은 키를 가짐', () => {
+  const keys = (lang) => Object.keys(MESSAGES[lang]).sort();
+  assert.deepEqual(LANGUAGES, ['ko', 'ja', 'en']);
+  assert.deepEqual(keys('ja'), keys('ko'));
+  assert.deepEqual(keys('en'), keys('ko'));
+});
+
+test('문구가 비어 있지 않음', () => {
+  for (const lang of LANGUAGES) {
+    for (const [key, value] of Object.entries(MESSAGES[lang])) {
+      const text = typeof value === 'function' ? value(3, 4, '10:00') : value;
+      assert.ok(String(text).trim().length > 0, `${lang}.${key}`);
+    }
+  }
+});
+
+test('한국어 문구는 정중한 말투 (문장 끝이 ~요 로 끝나는 것은 ~해 주세요 뿐)', () => {
+  const text = Object.values(MESSAGES.ko).map((v) => (typeof v === 'function' ? v(3, 4, '10:00') : v)).join('\n');
+  assert.equal(/(?<!주세)요[.\s]/.test(`${text}\n`), false);
+});
+
+test('날짜·금액 표시', () => {
+  assert.equal(formatDateTime('ko', '2026-12-14', '10:00'), '12월 14일 10:00');
+  assert.equal(formatDateTime('ja', '2026-12-04', '09:30'), '12月4日 09:30');
+  assert.equal(formatDateTime('en', '2026-12-14', '10:00'), 'Dec 14, 10:00');
+  assert.equal(formatDateTime('ko', 'bad', '10:00'), '');
+  assert.equal(formatJpy(45600), '¥45,600');
+});

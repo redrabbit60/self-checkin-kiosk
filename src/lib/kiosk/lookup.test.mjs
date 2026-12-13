@@ -1,0 +1,65 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { findCandidates, isUsablePhone, lookupDates, matchSurname, passportSurname } from './lookup.js';
+
+// 2026-12-14 08:30 JST = 2026-12-13 23:30 UTC
+const NOW = new Date('2026-12-13T23:30:00Z');
+
+const booking = (over) => ({ id: 1, phone: '010-1234-5678', passportName: 'KIM MINJUN', status: '예약완료', startDate: '2026-12-14', startTime: '10:00', ...over });
+
+test('오늘·내일은 일본 시간 기준 (UTC 로는 아직 전날 밤)', () => {
+  assert.deepEqual(lookupDates(NOW), { today: '2026-12-14', tomorrow: '2026-12-15' });
+  assert.deepEqual(lookupDates(new Date('2026-12-31T16:00:00Z')), { today: '2027-01-01', tomorrow: '2027-01-02' });
+});
+
+test('전화번호가 같고 예약완료이며 시작이 오늘·내일인 예약만', () => {
+  const bookings = [
+    booking({ id: 1 }),
+    booking({ id: 2, startDate: '2026-12-15' }),
+    booking({ id: 3, startDate: '2026-12-16' }),
+    booking({ id: 4, startDate: '2026-12-13' }),
+    booking({ id: 5, status: '이용중' }),
+    booking({ id: 6, status: '취소' }),
+    booking({ id: 7, phone: '010-9999-0000' })
+  ];
+  assert.deepEqual(findCandidates(bookings, { phone: '01012345678', now: NOW }).map((b) => b.id), [1, 2]);
+});
+
+test('전화번호 표기가 달라도 같게 봄 (+82·하이픈)', () => {
+  const bookings = [booking({ phone: '+82 10-1234-5678' })];
+  assert.equal(findCandidates(bookings, { phone: '010 1234 5678', now: NOW }).length, 1);
+});
+
+test('후보는 시작 일시순', () => {
+  const bookings = [booking({ id: 1, startDate: '2026-12-15' }), booking({ id: 2, startTime: '15:00' }), booking({ id: 3, startTime: '09:00' })];
+  assert.deepEqual(findCandidates(bookings, { phone: '01012345678', now: NOW }).map((b) => b.id), [3, 2, 1]);
+});
+
+test('숫자가 너무 적은 입력은 아무 예약과도 맞추지 않음', () => {
+  assert.equal(isUsablePhone('1234567'), false);
+  assert.equal(isUsablePhone(''), false);
+  assert.equal(isUsablePhone('01012345678'), true);
+  assert.deepEqual(findCandidates([booking({ phone: '' })], { phone: '', now: NOW }), []);
+  assert.deepEqual(findCandidates([booking({ phone: '1234567' })], { phone: '1234567', now: NOW }), []);
+});
+
+test('성은 여권 영문명의 첫 단어', () => {
+  assert.equal(passportSurname('  kim   minjun '), 'KIM');
+  assert.equal(passportSurname(''), '');
+  assert.equal(passportSurname(undefined), '');
+});
+
+test('성 확인: 대소문자·공백은 무시하고, 여러 건이면 성이 맞는 건만', () => {
+  const candidates = [booking({ id: 1, passportName: 'KIM MINJUN' }), booking({ id: 2, passportName: 'LEE SOYEON' }), booking({ id: 3, passportName: 'KIM JIHO' })];
+  assert.deepEqual(matchSurname(candidates, ' lee ').map((b) => b.id), [2]);
+  assert.deepEqual(matchSurname(candidates, 'Kim').map((b) => b.id), [1, 3]);
+  assert.deepEqual(matchSurname(candidates, 'PARK'), []);
+});
+
+test('이름(성 아님)이나 일부만 쳐서는 맞지 않음, 빈 성은 어느 것과도 맞지 않음', () => {
+  const candidates = [booking({ passportName: 'KIM MINJUN' })];
+  assert.deepEqual(matchSurname(candidates, 'MINJUN'), []);
+  assert.deepEqual(matchSurname(candidates, 'KI'), []);
+  assert.deepEqual(matchSurname(candidates, '   '), []);
+  assert.deepEqual(matchSurname([booking({ passportName: '' })], ''), []);
+});
