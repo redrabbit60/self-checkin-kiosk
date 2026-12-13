@@ -12,7 +12,7 @@ test('오늘·내일은 일본 시간 기준 (UTC 로는 아직 전날 밤)', ()
   assert.deepEqual(lookupDates(new Date('2026-12-31T16:00:00Z')), { today: '2027-01-01', tomorrow: '2027-01-02' });
 });
 
-test('전화번호가 같고 예약완료이며 시작이 오늘·내일인 예약만', () => {
+test('전화번호가 같고 예약완료·이용중(시작 시각 뒤에 온 손님)이며 시작이 오늘·내일인 예약만', () => {
   const bookings = [
     booking({ id: 1 }),
     booking({ id: 2, startDate: '2026-12-15' }),
@@ -22,7 +22,7 @@ test('전화번호가 같고 예약완료이며 시작이 오늘·내일인 예�
     booking({ id: 6, status: '취소' }),
     booking({ id: 7, phone: '010-9999-0000' })
   ];
-  assert.deepEqual(findCandidates(bookings, { phone: '01012345678', now: NOW }).map((b) => b.id), [1, 2]);
+  assert.deepEqual(findCandidates(bookings, { phone: '01012345678', now: NOW }).map((b) => b.id), [1, 5, 2]);
 });
 
 test('전화번호 표기가 달라도 같게 봄 (+82·하이픈)', () => {

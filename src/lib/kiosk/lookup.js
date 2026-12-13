@@ -1,8 +1,8 @@
 // 키오스크의 예약 찾기·본인 확인 규칙 (순수 함수: 서버·테스트 공용. 시각은 now 로 받음)
 import { normalizePhoneForCompare } from '../customerValidation.js';
 
-// 키오스크로 찾을 수 있는 예약 상태. 예약 상태는 시작 시각이 지나면 자동으로 '이용중'이 되므로(autoUpdateBookingStatuses), 시작 시각 뒤에 온 손님을 찾으려면 여기에 추가해야 함
-export const LOOKUP_STATUSES = ['예약완료'];
+// 키오스크로 찾을 수 있는 예약 상태. 시작 시각이 지나면 autoUpdateBookingStatuses 가 '이용중'으로 바꾸므로, 늦게 온 손님도 찾도록 '이용중'도 넣음
+export const LOOKUP_STATUSES = ['예약완료', '이용중'];
 export const MIN_PHONE_DIGITS = 8;
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -27,7 +27,7 @@ export function isUsablePhone(phone) {
 }
 
 /**
- * 후보 예약: 전화번호가 같고, 상태가 '예약완료', 시작일이 오늘 또는 내일
+ * 후보 예약: 전화번호가 같고, 상태가 '예약완료'·'이용중', 시작일이 오늘 또는 내일
  * 시작 일시순으로 돌려줌
  * @param {Array<{phone: string, status: string, startDate: string, startTime?: string}>} bookings
  * @param {{phone: string, now: Date}} input
