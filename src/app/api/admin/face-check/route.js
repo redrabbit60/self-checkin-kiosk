@@ -18,7 +18,7 @@ export async function POST(request) {
 
   const config = readFaceCompareConfig();
   if (config.state === 'off') {
-    return NextResponse.json({ outcome: 'not_configured', error: '얼굴 비교의 AWS 키(FACE_COMPARE_*)가 아직 없습니다.' }, { status: 503 });
+    return NextResponse.json({ outcome: 'not_configured', error: '얼굴 비교의 AWS 역할(FACE_COMPARE_ROLE_ARN)이 아직 없습니다.' }, { status: 503 });
   }
 
   const body = await request.json().catch(() => null);
@@ -29,7 +29,7 @@ export async function POST(request) {
   }
 
   try {
-    const result = await compareIdToFace({ idImage, faceImage, credentials: config.credentials });
+    const result = await compareIdToFace({ idImage, faceImage, roleArn: config.roleArn });
     return NextResponse.json({ ...result, threshold: FACE_MATCH_THRESHOLD });
   } catch (err) {
     console.error('[face-check] CompareFaces 실패:', err?.name, err?.message);

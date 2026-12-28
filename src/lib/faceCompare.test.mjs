@@ -5,7 +5,7 @@ import { compareIdToFace, faceCompareOutcome, readFaceCompareConfig } from './fa
 
 const ID = new Uint8Array([1]);
 const FACE = new Uint8Array([2]);
-const CREDENTIALS = { accessKeyId: 'AKIA_TEST', secretAccessKey: 'secret' };
+const ROLE_ARN = 'arn:aws:iam::123456789012:role/face-compare-test';
 
 function fakeClient(reply) {
   const sent = [];
@@ -25,13 +25,10 @@ function awsError(name) {
   return err;
 }
 
-test('키가 둘 다 있어야 켜짐', () => {
+test('역할이 있어야 켜짐', () => {
   assert.deepEqual(readFaceCompareConfig({}), { state: 'off' });
-  assert.deepEqual(readFaceCompareConfig({ FACE_COMPARE_ACCESS_KEY_ID: 'AKIA_TEST' }), { state: 'off' });
-  assert.deepEqual(
-    readFaceCompareConfig({ FACE_COMPARE_ACCESS_KEY_ID: ' AKIA_TEST ', FACE_COMPARE_SECRET_ACCESS_KEY: 'secret' }),
-    { state: 'ready', credentials: CREDENTIALS }
-  );
+  assert.deepEqual(readFaceCompareConfig({ FACE_COMPARE_ROLE_ARN: '  ' }), { state: 'off' });
+  assert.deepEqual(readFaceCompareConfig({ FACE_COMPARE_ROLE_ARN: ` ${ROLE_ARN} ` }), { state: 'ready', roleArn: ROLE_ARN });
 });
 
 test('기준(90%) 이상이면 일치, 아래면 불일치. 여권처럼 얼굴이 여럿이면 가장 닮은 얼굴로 판단', () => {
@@ -45,12 +42,12 @@ test('기준(90%) 이상이면 일치, 아래면 불일치. 여권처럼 얼굴�
 
 test('얼굴 사진을 기준(source), 신분증을 대상(target)으로 보내고 닮은 정도는 모두 받음', async () => {
   const client = fakeClient({ FaceMatches: [{ Similarity: 98 }] });
-  assert.deepEqual(await compareIdToFace({ idImage: ID, faceImage: FACE, credentials: CREDENTIALS }, client), { outcome: 'match', similarity: 98 });
+  assert.deepEqual(await compareIdToFace({ idImage: ID, faceImage: FACE, roleArn: ROLE_ARN }, client), { outcome: 'match', similarity: 98 });
   assert.deepEqual(client.sent, [{ SourceImage: { Bytes: FACE }, TargetImage: { Bytes: ID }, SimilarityThreshold: 0 }]);
 });
 
 test('얼굴을 못 찾거나 사진을 못 읽으면 다시 찍게 하고, 그 밖의 오류는 그대로 던짐', async () => {
-  const run = (err) => compareIdToFace({ idImage: ID, faceImage: FACE, credentials: CREDENTIALS }, fakeClient(err));
+  const run = (err) => compareIdToFace({ idImage: ID, faceImage: FACE, roleArn: ROLE_ARN }, fakeClient(err));
   assert.deepEqual(await run(awsError('InvalidParameterException')), { outcome: 'no_face', similarity: null });
   assert.deepEqual(await run(awsError('InvalidImageFormatException')), { outcome: 'bad_image', similarity: null });
   assert.deepEqual(await run(awsError('ImageTooLargeException')), { outcome: 'bad_image', similarity: null });

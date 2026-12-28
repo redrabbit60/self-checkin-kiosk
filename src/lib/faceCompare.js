@@ -1,21 +1,20 @@
 import { CompareFacesCommand, RekognitionClient } from '@aws-sdk/client-rekognition';
+import { awsCredentialsProvider } from '@vercel/oidc-aws-credentials-provider';
 
 // 키오스크의 본인 확인 시험: 신분증(여권 등)의 사진과 카메라의 얼굴을 AWS Rekognition(도쿄)으로 비교함
-// 사진은 비교에만 쓰고 저장하지 않음. 키는 rekognition:CompareFaces 만 허용한 IAM 사용자의 것
+// 사진은 비교에만 쓰고 저장하지 않음. 액세스 키 없이 Vercel 의 OIDC 토큰으로 rekognition:CompareFaces 만 허용한 AWS 의 역할을 빌림
 export const FACE_COMPARE_REGION = 'ap-northeast-1';
 export const FACE_MATCH_THRESHOLD = 90;
 // Rekognition 은 이미지 1장에 5MB 까지 받음
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-const ENV_NAMES = ['FACE_COMPARE_ACCESS_KEY_ID', 'FACE_COMPARE_SECRET_ACCESS_KEY'];
-
 /**
- * @returns {{ state: 'off' } | { state: 'ready', credentials: { accessKeyId: string, secretAccessKey: string } }}
+ * @returns {{ state: 'off' } | { state: 'ready', roleArn: string }}
  */
 export function readFaceCompareConfig(env = process.env) {
-  const [accessKeyId, secretAccessKey] = ENV_NAMES.map((name) => String(env[name] || '').trim());
-  if (!accessKeyId || !secretAccessKey) return { state: 'off' };
-  return { state: 'ready', credentials: { accessKeyId, secretAccessKey } };
+  const roleArn = String(env.FACE_COMPARE_ROLE_ARN || '').trim();
+  if (!roleArn) return { state: 'off' };
+  return { state: 'ready', roleArn };
 }
 
 /**
@@ -32,10 +31,13 @@ export function faceCompareOutcome(response, threshold = FACE_MATCH_THRESHOLD) {
 }
 
 /**
- * @param {{ idImage: Uint8Array, faceImage: Uint8Array, credentials: { accessKeyId: string, secretAccessKey: string } }} input
+ * @param {{ idImage: Uint8Array, faceImage: Uint8Array, roleArn: string }} input
  * @returns {Promise<{ outcome: 'match' | 'no_match' | 'no_face' | 'bad_image', similarity: number | null }>}
  */
-export async function compareIdToFace({ idImage, faceImage, credentials }, client = new RekognitionClient({ region: FACE_COMPARE_REGION, credentials })) {
+export async function compareIdToFace({ idImage, faceImage, roleArn }, client = new RekognitionClient({
+  region: FACE_COMPARE_REGION,
+  credentials: awsCredentialsProvider({ roleArn, clientConfig: { region: FACE_COMPARE_REGION } })
+})) {
   try {
     const response = await client.send(new CompareFacesCommand({
       SourceImage: { Bytes: faceImage },
