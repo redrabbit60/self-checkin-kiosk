@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findCandidates, isUsablePhone, lookupDates, matchSurname, passportSurname } from './lookup.js';
+import { findCandidates, isUsablePhone, lookupDates, matchSurname, nameKindOf, passportSurname } from './lookup.js';
 
 // 2026-12-14 08:30 JST = 2026-12-13 23:30 UTC
 const NOW = new Date('2026-12-13T23:30:00Z');
@@ -62,4 +62,27 @@ test('이름(성 아님)이나 일부만 쳐서는 맞지 않음, 빈 성은 어
   assert.deepEqual(matchSurname(candidates, 'KI'), []);
   assert.deepEqual(matchSurname(candidates, '   '), []);
   assert.deepEqual(matchSurname([booking({ passportName: '' })], ''), []);
+});
+
+const jpBooking = (over) => booking({ site: 'jp', phone: '090-1234-5678', passportName: '', nameKana: 'ヤマダ タロウ', ...over });
+
+test('일본 사이트의 예약은 후리가나의 성으로 확인 (히라가나·반각도 같게 봄)', () => {
+  assert.equal(nameKindOf(jpBooking()), 'kana');
+  for (const surname of ['ヤマダ', 'やまだ', 'ﾔﾏﾀﾞ', ' ヤマダ ']) assert.equal(matchSurname([jpBooking()], surname).length, 1, surname);
+  for (const surname of ['タロウ', 'ヤマ', 'ヤマダ タロウ', 'YAMADA', '', ' ']) assert.equal(matchSurname([jpBooking()], surname).length, 0, surname);
+});
+
+test('후리가나에 띄어쓰기가 없으면 앞에서 2글자 이상 맞을 때만', () => {
+  const joined = [jpBooking({ nameKana: 'ヤマダタロウ' })];
+  assert.equal(matchSurname(joined, 'ヤマダ').length, 1);
+  assert.equal(matchSurname(joined, 'ヤマダタロウ').length, 1);
+  assert.equal(matchSurname(joined, 'ヤ').length, 0);
+  assert.equal(matchSurname(joined, 'タロウ').length, 0);
+  assert.equal(matchSurname(joined, '').length, 0);
+});
+
+test('한국 사이트의 예약과 후리가나가 없는 일본 예약은 영문 성으로 확인', () => {
+  assert.equal(nameKindOf(booking({ site: 'kr', nameKana: 'ヤマダ タロウ' })), 'latin');
+  assert.equal(nameKindOf(jpBooking({ nameKana: null })), 'latin');
+  assert.equal(matchSurname([jpBooking({ nameKana: null })], '').length, 0);
 });

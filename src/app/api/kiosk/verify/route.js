@@ -4,7 +4,7 @@ import { findOwnBooking, getLockState, loadCheckinView, recordAttempt, startChec
 import { LANGUAGES } from '@/lib/kiosk/messages';
 import { createCheckinToken } from '@/lib/kiosk/token';
 
-// 전화번호 + 여권 영문 성이 맞으면 체크인(예약당 1건)을 시작하고, 확인 화면의 값과 이 체크인용 토큰을 돌려줌
+// 전화번호 + 성(한국 사이트의 예약은 여권 영문 성, 일본 사이트의 예약은 후리가나)이 맞으면 체크인(예약당 1건)을 시작하고, 확인 화면의 값과 이 체크인용 토큰을 돌려줌
 export async function POST(request) {
   const { session, denied } = await authorizeKioskApi();
   if (denied) return denied;

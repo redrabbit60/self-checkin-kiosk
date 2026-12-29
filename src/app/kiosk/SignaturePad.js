@@ -2,8 +2,7 @@
 
 import { useEffect, useImperativeHandle, useRef } from 'react';
 import { isSignatureDrawn } from '@/lib/kiosk/signature';
-
-const HEIGHT = 280;
+import { smallButton } from './ui';
 
 /**
  * 손가락으로 쓰는 서명 칸. 톡 친 것은 서명으로 치지 않음 (판정은 lib/kiosk/signature.js)
@@ -30,9 +29,9 @@ export default function SignaturePad({ padRef, onValidChange, label, clearLabel 
   useEffect(() => {
     const canvas = canvasRef.current;
     const ratio = window.devicePixelRatio || 1;
-    const { width } = canvas.getBoundingClientRect();
+    const { width, height } = canvas.getBoundingClientRect();
     canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(HEIGHT * ratio);
+    canvas.height = Math.round(height * ratio);
     const ctx = canvas.getContext('2d');
     ctx.scale(ratio, ratio);
     ctx.lineWidth = 4;
@@ -40,7 +39,7 @@ export default function SignaturePad({ padRef, onValidChange, label, clearLabel 
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#111';
     ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, width, HEIGHT);
+    ctx.fillRect(0, 0, width, height);
   }, []);
 
   useImperativeHandle(padRef, () => ({ toDataUrl: () => canvasRef.current.toDataURL('image/png') }));
@@ -81,15 +80,14 @@ export default function SignaturePad({ padRef, onValidChange, label, clearLabel 
         ref={canvasRef}
         role="img"
         aria-label={label}
-        style={{ height: HEIGHT, touchAction: 'none' }}
-        className="w-full rounded border-2 border-ink-black bg-white"
+        className="h-72 w-full touch-none rounded border-2 border-ink-black bg-white"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endStroke}
         onPointerCancel={endStroke}
       />
       <p className="pointer-events-none absolute left-6 top-4 text-xl font-semibold text-black/30">{label}</p>
-      <button type="button" onClick={clear} className="absolute right-4 top-4 h-14 rounded border-2 border-ink-black bg-white px-6 text-xl font-semibold active:bg-mist-gray">
+      <button type="button" onClick={clear} className={`${smallButton} absolute right-4 top-4 bg-white`}>
         {clearLabel}
       </button>
     </div>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { memoryDb, memoryStore } from './__fixtures__/memoryIdDocs.mjs';
 import { submitAgreement, submitIdCards, uploadPhoto } from './idCardsFlow.js';
 import { MAX_FILES_PER_CHECKIN, MAX_PHOTO_BYTES } from './uploadRules.js';
-import { TERMS_VERSION } from './terms.js';
+import { termsFor } from './terms.js';
 import { deriveStep } from './steps.js';
 
 const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
@@ -11,7 +11,7 @@ const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 
 const dataUrl = `data:image/png;base64,${Buffer.from(PNG).toString('base64')}`;
 
 function setup(checkinOver = {}) {
-  const row = { id: 7, guestsJson: '[]', agreedAt: null, termsVersion: null, signaturePath: null, paidAt: null, completedAt: null, ...checkinOver };
+  const row = { id: 7, language: 'ko', guestsJson: '[]', agreedAt: null, termsVersion: null, signaturePath: null, paidAt: null, completedAt: null, ...checkinOver };
   const db = memoryDb([row]);
   // checkin 은 읽을 때마다 DB 의 지금 값을 복사해 줌 (요청마다 DB 에서 새로 읽는 것과 같음)
   return { db, store: memoryStore(), get checkin() { return { ...db.rows[0] }; } };
@@ -123,7 +123,7 @@ test('약관 동의: 서명을 비공개 폴더에 저장하고 동의 시각·�
   const now = new Date('2026-12-14T01:00:00Z');
   assert.deepEqual(await submitAgreement({ ...ctx, accepted: true, signature: dataUrl, now }), { ok: true });
   assert.equal(ctx.checkin.agreedAt, now);
-  assert.equal(ctx.checkin.termsVersion, TERMS_VERSION);
+  assert.equal(ctx.checkin.termsVersion, termsFor('ko').version);
   assert.match(ctx.checkin.signaturePath, /^checkins\/7\/signature-[0-9a-f]{16}\.png$/);
   assert.equal(ctx.store.files.get(ctx.checkin.signaturePath).contentType, 'image/png');
   assert.equal(deriveStep(ctx.checkin), 'payment');

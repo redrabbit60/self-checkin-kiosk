@@ -1,4 +1,8 @@
-// 결제를 기다리는 동안의 키오스크 동작 규칙 (순수 함수: 화면·테스트 공용)
+// 기다리는 동안의 키오스크 동작 규칙 (순수 함수: 화면·테스트 공용)
+
+// 이 시간 동안 만지지 않으면 계속할지 묻고, 그래도 만지지 않으면 입력을 모두 지우고 처음 화면으로
+export const IDLE_MS = 2 * 60 * 1000;
+export const IDLE_WARNING_MS = 20 * 1000;
 
 // 결제 대기 화면이 서버에 묻는 간격
 export const POLL_INTERVAL_MS = 5 * 1000;
@@ -6,7 +10,7 @@ export const POLL_INTERVAL_MS = 5 * 1000;
 export const DONE_RESET_MS = 60 * 1000;
 
 /**
- * 2분 동안 만지지 않아도 처음으로 돌아가지 않는 상태
+ * 오래 만지지 않아도 처음으로 돌아가지 않는 상태
  * 결제 대기 중에는 손님이 직원을 기다리므로 화면을 지우지 않음. 토큰이 끊긴 뒤에는 풀림 (직원이 이어서 처리하므로 다음 손님에게 보이지 않게 지움)
  */
 export function isIdleExempt(state) {

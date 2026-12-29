@@ -1,13 +1,24 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { TERMS_PDF_PATH } from '@/lib/kiosk/terms';
+import { termsFor } from '@/lib/kiosk/terms';
 import SignaturePad from './SignaturePad';
-import { ErrorLine, Heading, primaryButton, secondaryButton } from './ui';
+import { ErrorLine, Heading, Sheet, primaryButton, secondaryButton } from './ui';
 
 const NOTICE_KEYS = ['notice1', 'notice2', 'notice3', 'notice4', 'notice5'];
 
+// 새 탭을 열면 전체 화면의 키오스크에서 돌아올 수 없으므로, 약관은 화면을 덮는 창 안에 보임
+function TermsSheet({ pdf, t, onClose }) {
+  return (
+    <Sheet label={t.termsPdf}>
+      <iframe src={`${pdf}#toolbar=0&navpanes=0&view=FitH`} title={t.termsPdf} className="w-full flex-1 rounded border-2 border-cloud-gray" />
+      <button type="button" className={`${primaryButton} mt-8 shrink-0`} onClick={onClose}>{t.close}</button>
+    </Sheet>
+  );
+}
+
 export function AgreeScreen({ state, t, actions }) {
+  const [readingTerms, setReadingTerms] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [signed, setSigned] = useState(false);
   const padRef = useRef(null);
@@ -24,9 +35,7 @@ export function AgreeScreen({ state, t, actions }) {
         ))}
       </ol>
       <div className="mt-6 flex flex-col gap-2">
-        <a href={TERMS_PDF_PATH} target="_blank" rel="noopener noreferrer" className={`${secondaryButton} flex items-center justify-center`}>
-          {t.termsPdf}
-        </a>
+        <button type="button" className={secondaryButton} onClick={() => setReadingTerms(true)}>{t.termsPdf}</button>
         <p className="text-lg text-black/60">{t.termsPdfNote}</p>
       </div>
       <label className="mt-8 flex items-center gap-5 text-2xl font-semibold">
@@ -43,6 +52,7 @@ export function AgreeScreen({ state, t, actions }) {
           {state.busy ? t.saving : t.agreeSubmit}
         </button>
       </div>
+      {readingTerms && <TermsSheet pdf={termsFor(state.lang).pdf} t={t} onClose={() => setReadingTerms(false)} />}
     </section>
   );
 }

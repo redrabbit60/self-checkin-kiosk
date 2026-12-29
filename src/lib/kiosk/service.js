@@ -1,7 +1,7 @@
 // 키오스크 API 가 쓰는 DB 처리 (서버 전용). 규칙은 lookup.js·attempts.js·review.js·steps.js 의 순수 함수에 있음
 import { db } from '../db.js';
 import { ATTEMPT_WINDOW_MS, evaluateLock } from './attempts.js';
-import { LOOKUP_STATUSES, findCandidates, lookupDates, matchSurname } from './lookup.js';
+import { LOOKUP_STATUSES, findCandidates, lookupDates, matchSurname, nameKindOf } from './lookup.js';
 import { buildReview } from './review.js';
 import { deriveStep } from './steps.js';
 import { verifyCheckinToken } from './token.js';
@@ -27,17 +27,18 @@ async function candidatesForPhone(phone, now) {
   const { today, tomorrow } = lookupDates(now);
   const bookings = await db.booking.findMany({
     where: { status: { in: LOOKUP_STATUSES }, startDate: { in: [today, tomorrow] } },
-    select: { id: true, phone: true, passportName: true, status: true, startDate: true, startTime: true }
+    select: { id: true, phone: true, site: true, passportName: true, nameKana: true, status: true, startDate: true, startTime: true }
   });
   return findCandidates(bookings, { phone, now });
 }
 
-/** 전화번호로 찾은 후보 수 (예약 정보는 돌려주지 않음) */
-export async function countCandidates(phone, now = new Date()) {
-  return (await candidatesForPhone(phone, now)).length;
+/** 전화번호로 찾은 후보 수와, 다음 화면에서 물을 성의 글자(시작이 가장 빠른 예약 기준). 예약 정보는 돌려주지 않음 */
+export async function lookupByPhone(phone, now = new Date()) {
+  const candidates = await candidatesForPhone(phone, now);
+  return { count: candidates.length, nameKind: candidates.length > 0 ? nameKindOf(candidates[0]) : null };
 }
 
-/** 전화번호 + 영문 성으로 본인 예약을 하나 정함. 없으면 null */
+/** 전화번호 + 성으로 본인 예약을 하나 정함. 없으면 null */
 export async function findOwnBooking(phone, surname, now = new Date()) {
   const [match] = matchSurname(await candidatesForPhone(phone, now), surname);
   return match ? match.id : null;

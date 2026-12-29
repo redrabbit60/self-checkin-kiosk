@@ -122,3 +122,10 @@ test('신분증 번호 이어받기: 이름·종류가 같은 사람만, 같은 
   assert.equal(allIdNumbersEntered([{ idNumber: 'X' }, { idNumber: '' }]), false);
   assert.equal(allIdNumbersEntered([{ idNumber: 'X' }, { idNumber: 'Y' }]), true);
 });
+
+test('이용자 이름: 영문 또는 가타카나만 (히라가나는 가타카나로 고침)', () => {
+  const nameOf = (name) => validateGuests([guest({ name })], owned(id('jp_id_card')));
+  assert.equal(nameOf('ヤマダ タロウ').guests[0].name, 'ヤマダ タロウ');
+  assert.equal(nameOf('やまだ たろう').guests[0].name, 'ヤマダ タロウ');
+  for (const bad of ['홍길동', '山田 太郎', 'HONG ヤマダ', '', '   ']) assert.equal(nameOf(bad).ok, false, bad);
+});

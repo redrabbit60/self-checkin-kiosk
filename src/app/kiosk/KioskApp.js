@@ -1,18 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { MESSAGES } from '@/lib/kiosk/messages';
 import { buildSubmission, previewUrlsOf } from '@/lib/kiosk/guestForm';
 import { isUsablePhone } from '@/lib/kiosk/lookup';
-import { nextStep } from '@/lib/kiosk/steps';
-import { POLL_INTERVAL_MS, interpretStateResponse, isIdleExempt } from '@/lib/kiosk/waiting';
-import { prepareImage } from './imagePrep';
+import { FIRST_STEP, nextStep } from '@/lib/kiosk/steps';
+import { IDLE_MS, IDLE_WARNING_MS, POLL_INTERVAL_MS, interpretStateResponse, isIdleExempt } from '@/lib/kiosk/waiting';
+import IdleWarning from './IdleWarning';
+import TopBar from './TopBar';
 import { INITIAL_STATE, kioskReducer } from './state';
 import { SCREENS, HandoffScreen } from './screens';
 
-// 2분 동안 아무것도 누르지 않으면 입력을 모두 지우고 처음 화면으로 (결제를 기다리는 동안은 제외: waiting.js 의 isIdleExempt)
 const RESUME_STEPS = ['payment', 'done'];
-const IDLE_MS = 2 * 60 * 1000;
+// globals.css 의 word-break: keep-all 은 한국어용이라, 일본어 문장은 줄이 바뀌지 않아 칸을 넘침
+const JAPANESE_LINE_BREAK = '[word-break:auto-phrase] wrap-anywhere';
 
 async function postJson(url, body) {
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -24,6 +25,7 @@ async function postJson(url, body) {
 export default function KioskApp() {
   const [state, dispatch] = useReducer(kioskReducer, INITIAL_STATE);
   const idleTimer = useRef(null);
+  const [idleWarning, setIdleWarning] = useState(false);
   const t = MESSAGES[state.lang || 'ko'];
 
   // 최신 상태 (비동기 처리와 타이머에서 읽음)
@@ -42,20 +44,42 @@ export default function KioskApp() {
   }, []);
 
   useEffect(() => {
-    const arm = () => {
+    const wait = (ms, next) => {
       clearTimeout(idleTimer.current);
-      idleTimer.current = setTimeout(() => {
-        // 결제 대기 중이면 지우지 않고 다시 2분을 잼 (대기가 끊기면 다음 만기에 지움)
-        if (isIdleExempt(stateRef.current)) arm();
-        else reset();
-      }, IDLE_MS);
+      idleTimer.current = setTimeout(next, ms);
     };
-    arm();
-    const events = ['pointerdown', 'keydown', 'touchstart'];
-    events.forEach((name) => window.addEventListener(name, arm, { passive: true }));
+    let warned = false;
+    const arm = () => {
+      warned = false;
+      setIdleWarning(false);
+      wait(IDLE_MS, onIdle);
+    };
+    const restart = () => {
+      reset();
+      arm();
+    };
+    const onIdle = () => {
+      // 결제 대기 중이면 지우지 않고 다시 잼 (대기가 끊기면 다음 만기에 지움)
+      if (isIdleExempt(stateRef.current)) return arm();
+      if (stateRef.current.step === FIRST_STEP) return restart();
+      warned = true;
+      setIdleWarning(true);
+      wait(IDLE_WARNING_MS, restart);
+    };
+    wait(IDLE_MS, onIdle);
+    // 묻는 창은 손을 뗀 뒤(click)에 닫음. 누르는 순간 닫으면 그 아래의 버튼이 함께 눌림
+    const onTouch = (event) => {
+      if (!warned || event.type === 'click') arm();
+    };
+    const events = ['pointerdown', 'keydown', 'touchstart', 'click'];
+    events.forEach((name) => window.addEventListener(name, onTouch, { passive: true }));
+    // 터치 화면을 길게 누르면 뜨는 브라우저 메뉴를 막음
+    const blockMenu = (event) => event.preventDefault();
+    window.addEventListener('contextmenu', blockMenu);
     return () => {
       clearTimeout(idleTimer.current);
-      events.forEach((name) => window.removeEventListener(name, arm));
+      events.forEach((name) => window.removeEventListener(name, onTouch));
+      window.removeEventListener('contextmenu', blockMenu);
     };
   }, [reset]);
 
@@ -82,6 +106,9 @@ export default function KioskApp() {
     };
   }, [waiting]);
 
+  // 서버의 답으로 화면을 바꿀 때 씀: 그 사이에 처음 화면으로 돌아갔으면 버려짐
+  const reply = (action) => dispatch({ ...action, visit: state.visit });
+
   const actions = {
     reset,
     selectLanguage: (lang) => dispatch({ type: 'go', to: 'lookup', patch: { lang } }),
@@ -93,12 +120,12 @@ export default function KioskApp() {
       dispatch({ type: 'busy' });
       try {
         const { status, data } = await postJson('/api/kiosk/lookup', { phone: state.phone });
-        if (status === 429) return dispatch({ type: 'fail', error: t.errorLocked(Math.max(1, Math.ceil((data.retryAfterSec || 60) / 60))) });
-        if (!data.success) return dispatch({ type: 'fail', error: t.errorNetwork });
-        if (data.count === 0) return dispatch({ type: 'fail', error: t.errorNotFound });
-        dispatch({ type: 'go', to: 'verify' });
+        if (status === 429) return reply({ type: 'fail', error: t.errorLocked(Math.max(1, Math.ceil((data.retryAfterSec || 60) / 60))) });
+        if (!data.success) return reply({ type: 'fail', error: t.errorNetwork });
+        if (data.count === 0) return reply({ type: 'fail', error: t.errorNotFound });
+        reply({ type: 'go', to: 'verify', patch: { nameKind: data.nameKind, surname: '' } });
       } catch {
-        dispatch({ type: 'fail', error: t.errorNetwork });
+        reply({ type: 'fail', error: t.errorNetwork });
       }
     },
     // 이용자 목록의 변경. 지우거나 서류 종류를 바꿀 때는 그 사람의 사진 미리보기를 먼저 해제함
@@ -107,16 +134,10 @@ export default function KioskApp() {
       if (guest && (change.type === 'remove' || (change.type === 'kind' && change.kind !== guest.kind))) revoke(previewUrlsOf([guest]));
       dispatch({ type: 'guests', change });
     },
-    async uploadPhoto(key, slot, file) {
+    async uploadPhoto(key, slot, blob) {
       const token = stateRef.current.token;
       const guestIndex = stateRef.current.guests.findIndex((d) => d.key === key);
       if (!token || guestIndex < 0) return;
-      let blob;
-      try {
-        blob = await prepareImage(file);
-      } catch {
-        return dispatch({ type: 'fail', error: t.photoFailed });
-      }
       const previous = stateRef.current.guests[guestIndex]?.photos[slot];
       if (previous) revoke([previous.previewUrl]);
       const nonce = ++photoNonce.current;
@@ -143,10 +164,10 @@ export default function KioskApp() {
       dispatch({ type: 'busy' });
       try {
         const { data } = await postJson('/api/kiosk/id-cards', { token: state.token, guests: buildSubmission(state.guests) });
-        if (!data.success) return dispatch({ type: 'fail', error: t.errorNetwork });
-        dispatch({ type: 'go', to: 'agree' });
+        if (!data.success) return reply({ type: 'fail', error: t.errorNetwork });
+        reply({ type: 'go', to: 'agree' });
       } catch {
-        dispatch({ type: 'fail', error: t.errorNetwork });
+        reply({ type: 'fail', error: t.errorNetwork });
       }
     },
     async submitAgree(signature) {
@@ -154,10 +175,10 @@ export default function KioskApp() {
       dispatch({ type: 'busy' });
       try {
         const { data } = await postJson('/api/kiosk/agree', { token: state.token, accepted: true, signature });
-        if (!data.success) return dispatch({ type: 'fail', error: t.errorNetwork });
-        dispatch({ type: 'go', to: 'payment' });
+        if (!data.success) return reply({ type: 'fail', error: t.errorNetwork });
+        reply({ type: 'go', to: 'payment' });
       } catch {
-        dispatch({ type: 'fail', error: t.errorNetwork });
+        reply({ type: 'fail', error: t.errorNetwork });
       }
     },
     async submitVerify() {
@@ -165,18 +186,24 @@ export default function KioskApp() {
       dispatch({ type: 'busy' });
       try {
         const { status, data } = await postJson('/api/kiosk/verify', { phone: state.phone, surname: state.surname, language: state.lang });
-        if (status === 429) return dispatch({ type: 'fail', error: t.errorLocked(Math.max(1, Math.ceil((data.retryAfterSec || 60) / 60))) });
-        if (status === 404) return dispatch({ type: 'fail', error: t.errorNotFound });
-        if (!data.success) return dispatch({ type: 'fail', error: t.errorNetwork });
+        if (status === 429) return reply({ type: 'fail', error: t.errorLocked(Math.max(1, Math.ceil((data.retryAfterSec || 60) / 60))) });
+        if (status === 404) return reply({ type: 'fail', error: t.errorNotFound });
+        if (!data.success) return reply({ type: 'fail', error: t.errorNetwork });
         // 이미 결제 대기·완료인 체크인은 그 화면으로 (신분증·서명은 서버에 있어 다시 받지 않음). 그 앞 단계는 확인 화면부터 다시
         const patch = { token: data.token, review: data.review, surname: '' };
-        dispatch(RESUME_STEPS.includes(data.step) ? { type: 'resume', to: data.step, patch } : { type: 'go', to: 'review', patch });
+        reply(RESUME_STEPS.includes(data.step) ? { type: 'resume', to: data.step, patch } : { type: 'go', to: 'review', patch });
       } catch {
-        dispatch({ type: 'fail', error: t.errorNetwork });
+        reply({ type: 'fail', error: t.errorNetwork });
       }
     }
   };
 
   const Screen = SCREENS[state.step] || HandoffScreen;
-  return <Screen state={state} t={t} actions={actions} />;
+  return (
+    <div lang={state.lang || 'ko'} className={`flex flex-1 flex-col ${state.lang === 'ja' ? JAPANESE_LINE_BREAK : ''}`}>
+      <TopBar step={state.step} t={t} onRestart={reset} />
+      <Screen state={state} t={t} actions={actions} />
+      {idleWarning && <IdleWarning t={t} />}
+    </div>
+  );
 }

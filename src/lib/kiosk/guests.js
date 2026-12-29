@@ -2,21 +2,23 @@
 //   guestsJson 의 요소: { name, kind, idNumber: null, photos: { [slot]: 사진 ID } }
 //   - idNumber 는 고객이 넣지 않음 (직원이 확인해서 넣음)
 //   - 사진 ID 는 저장된 파일 이름 `${slot}-${이용자 순번}-${16자리 16진수}.${확장자}` (폴더는 체크인마다 따로라 이름만 오감)
+import { KATAKANA_NAME_REGEX, normalizeKana } from '../customerValidation.js';
 import { isKind, isSlot, requiredSlots } from './docKinds.js';
 
 export const MAX_GUESTS = 4;
 export const MAX_NAME_LENGTH = 60;
 
-const NAME_RE = /^[A-Z][A-Z '-]*$/;
+const LATIN_NAME_RE = /^[A-Z][A-Z '-]*$/;
 const PHOTO_ID_RE = /^([a-z_]+)-(\d)-[0-9a-f]{16}\.(?:jpg|png|webp)$/;
 
-/** 영문 이름: 앞뒤 공백을 지우고, 연속 공백을 하나로, 대문자로 */
+/** 이름: 앞뒤 공백을 지우고, 연속 공백을 하나로, 영문은 대문자로, 히라가나는 가타카나로 */
 export function normalizeName(raw) {
-  return String(raw ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+  return normalizeKana(raw).toUpperCase();
 }
 
+/** 영문 이름(여권과 같게) 또는 가타카나 이름(일본 사이트로 예약한 고객) */
 export function isValidName(name) {
-  return name.length > 0 && name.length <= MAX_NAME_LENGTH && NAME_RE.test(name);
+  return name.length > 0 && name.length <= MAX_NAME_LENGTH && (LATIN_NAME_RE.test(name) || KATAKANA_NAME_REGEX.test(name));
 }
 
 /** 사진 ID 가 가리키는 자리 (모양이 맞지 않거나 모르는 자리면 null) */

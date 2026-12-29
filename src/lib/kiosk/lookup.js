@@ -1,9 +1,11 @@
 // 키오스크의 예약 찾기·본인 확인 규칙 (순수 함수: 서버·테스트 공용. 시각은 now 로 받음)
-import { normalizePhoneForCompare } from '../customerValidation.js';
+import { normalizeKana, normalizePhoneForCompare } from '../customerValidation.js';
 
 // 키오스크로 찾을 수 있는 예약 상태. 시작 시각이 지나면 autoUpdateBookingStatuses 가 '이용중'으로 바꾸므로, 늦게 온 손님도 찾도록 '이용중'도 넣음
 export const LOOKUP_STATUSES = ['예약완료', '이용중'];
 export const MIN_PHONE_DIGITS = 8;
+// 후리가나를 성과 이름 사이에 띄어 쓰지 않은 예약은 앞부분으로 맞춰 보는데, 그때 필요한 글자 수
+const MIN_KANA_PREFIX = 2;
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -54,11 +56,28 @@ export function passportSurname(passportName) {
 }
 
 /**
- * 입력한 영문 성과 맞는 후보. 여러 건이면 성이 맞는 건만 남김 (같은 성이 여러 건이면 시작이 빠른 예약이 앞)
+ * 본인 확인에 쓰는 성의 글자. 일본 사이트의 예약은 여권 영문명을 받지 않고 후리가나를 받음
+ * @returns {'latin' | 'kana'}
+ */
+export function nameKindOf(booking) {
+  return booking.site === 'jp' && booking.nameKana ? 'kana' : 'latin';
+}
+
+function isSurnameOf(booking, surname) {
+  if (nameKindOf(booking) === 'latin') {
+    const wanted = normalizeLatin(surname);
+    return wanted !== '' && passportSurname(booking.passportName) === wanted;
+  }
+  const wanted = normalizeKana(surname);
+  const [bookedSurname, givenName] = normalizeKana(booking.nameKana).split(' ');
+  if (givenName) return bookedSurname === wanted;
+  return wanted.length >= MIN_KANA_PREFIX && bookedSurname.startsWith(wanted);
+}
+
+/**
+ * 입력한 성과 맞는 후보. 여러 건이면 성이 맞는 건만 남김 (같은 성이 여러 건이면 시작이 빠른 예약이 앞)
  * 성이 비어 있으면 어느 것과도 맞추지 않음
  */
 export function matchSurname(candidates, surname) {
-  const wanted = normalizeLatin(surname);
-  if (!wanted) return [];
-  return candidates.filter((b) => passportSurname(b.passportName) === wanted);
+  return candidates.filter((b) => isSurnameOf(b, surname));
 }

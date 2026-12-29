@@ -6,7 +6,7 @@ import { isSlot } from './docKinds.js';
 import { MAX_GUESTS, carryOverIdNumbers, validateGuests } from './guests.js';
 import { baseName } from './retention.js';
 import { parseGuests } from './steps.js';
-import { TERMS_VERSION } from './terms.js';
+import { termsFor } from './terms.js';
 import { MAX_FILES_PER_CHECKIN, MAX_PHOTO_BYTES, parsePngDataUrl, sniffImageType } from './uploadRules.js';
 
 const fail = (error, status) => ({ ok: false, error, status });
@@ -76,7 +76,7 @@ export async function submitAgreement({ db, store, checkin, accepted, signature,
   await store.upload(path, png, 'image/png');
   const { count } = await db.bookingCheckin.updateMany({
     where: { id: checkin.id, ...OPEN },
-    data: { agreedAt: now, termsVersion: TERMS_VERSION, signaturePath: path }
+    data: { agreedAt: now, termsVersion: termsFor(checkin.language).version, signaturePath: path }
   });
   if (count === 0) {
     await store.remove([path]).catch((error) => console.error('[kiosk] 쓰지 않은 서명을 지우지 못했습니다:', error.message));

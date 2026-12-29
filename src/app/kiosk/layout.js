@@ -16,11 +16,14 @@ export const viewport = {
   viewportFit: 'cover'
 };
 
+// 세로 화면(1080×1920)에서 1rem = 24px 이 되게 하고, 더 작은 창에서는 같은 비율로 줄여 화면 전체가 보이게 함
+const ROOT_FONT_SIZE = 'clamp(12px, min(2.2222vw, 1.25vh), 24px)';
+
 export default function KioskLayout({ children }) {
   return (
-    <html lang="ko" className={`${FONT_VARIABLES} h-full antialiased`}>
+    <html lang="ko" className={`${FONT_VARIABLES} h-full antialiased has-[[aria-modal=true]]:overflow-hidden`} style={{ fontSize: ROOT_FONT_SIZE }}>
       <body className="min-h-full select-none touch-manipulation">
-        <main className="theme-light mx-auto flex min-h-dvh w-full max-w-[820px] flex-col px-10 py-12">{children}</main>
+        <main className="theme-light mx-auto flex min-h-dvh w-full max-w-[45rem] flex-col px-10 py-12">{children}</main>
       </body>
     </html>
   );

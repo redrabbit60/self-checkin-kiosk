@@ -8,7 +8,8 @@ import { MIN_PHONE_DIGITS } from '@/lib/kiosk/lookup';
 import { DONE_RESET_MS } from '@/lib/kiosk/waiting';
 import { AgreeScreen } from './AgreeScreen';
 import { IdCardsScreen } from './IdCardsScreen';
-import { ErrorLine, Heading, primaryButton, secondaryButton } from './ui';
+import Keyboard from './Keyboard';
+import { EntryDisplay, ErrorLine, Heading, primaryButton, secondaryButton } from './ui';
 
 // 단계 → 화면. 단계를 더할 때는 steps.js 의 표와 여기에 화면을 더하면 됨
 // (steps.js 의 표에는 있어도 여기에 없는 단계는 HandoffScreen: 직원이 이어서 안내)
@@ -40,10 +41,7 @@ function LookupScreen({ state, t, actions }) {
   return (
     <section className="flex flex-1 flex-col">
       <Heading title={t.lookupTitle} hint={t.lookupHint} />
-      <p className="mb-2 text-xl font-semibold text-black/60">{t.phoneLabel}</p>
-      <output className="mb-6 flex h-24 items-center rounded border-2 border-ink-black px-6 text-5xl font-semibold tracking-wider" aria-live="polite">
-        {state.phone || <span className="text-black/20">010 0000 0000</span>}
-      </output>
+      <EntryDisplay label={t.phoneLabel} value={state.phone} placeholder={t.phonePlaceholder} />
       <div className="grid grid-cols-3 gap-4">
         {KEYPAD.map((digit) => (
           <button key={digit} type="button" className={keyClass} onClick={() => setPhone(state.phone + digit)}>{digit}</button>
@@ -63,24 +61,15 @@ function LookupScreen({ state, t, actions }) {
   );
 }
 
+const MAX_SURNAME_LENGTH = 40;
+
 function VerifyScreen({ state, t, actions }) {
+  const kana = state.nameKind === 'kana';
   return (
     <section className="flex flex-1 flex-col">
-      <Heading title={t.verifyTitle} hint={t.verifyHint} />
-      <label className="flex flex-col gap-3 text-xl font-semibold text-black/60">
-        {t.surnameLabel}
-        <input
-          autoFocus
-          value={state.surname}
-          onChange={(e) => actions.setField('surname', e.target.value.replace(/[^A-Za-z\s'-]/g, '').slice(0, 40))}
-          onKeyDown={(e) => e.key === 'Enter' && actions.submitVerify()}
-          autoCapitalize="characters"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          className="h-24 rounded border-2 border-ink-black px-6 text-5xl font-semibold uppercase tracking-wider outline-none select-text"
-        />
-      </label>
+      <Heading title={t.verifyTitle} hint={kana ? t.verifyHintKana : t.verifyHint} />
+      <EntryDisplay label={kana ? t.surnameLabelKana : t.surnameLabel} value={state.surname} placeholder={kana ? 'ヤマダ' : 'KIM'} />
+      <Keyboard layout={state.nameKind} value={state.surname} maxLength={MAX_SURNAME_LENGTH} onChange={(value) => actions.setField('surname', value)} t={t} />
       <ErrorLine error={state.error} />
       <div className="mt-auto flex gap-4 pt-10">
         <button type="button" className={secondaryButton} onClick={() => actions.back('lookup')}>{t.back}</button>
@@ -122,8 +111,7 @@ function ReviewScreen({ state, t, actions }) {
         <Row label={t.reviewPhone}>{review.maskedPhone}</Row>
       </dl>
       <p className="mt-8 rounded bg-sea-wash p-6 text-xl font-medium leading-relaxed text-mint">{t.reviewPlanNote}</p>
-      <div className="mt-auto flex gap-4 pt-10">
-        <button type="button" className={secondaryButton} onClick={actions.reset}>{t.restart}</button>
+      <div className="mt-auto pt-10">
         <button type="button" className={primaryButton} onClick={() => actions.advance()}>{t.reviewConfirm}</button>
       </div>
     </section>
