@@ -27,12 +27,12 @@ async function candidatesForPhone(phone, now) {
   const { today, tomorrow } = lookupDates(now);
   const bookings = await db.booking.findMany({
     where: { status: { in: LOOKUP_STATUSES }, startDate: { in: [today, tomorrow] } },
-    select: { id: true, phone: true, site: true, passportName: true, nameKana: true, status: true, startDate: true, startTime: true }
+    select: { id: true, phone: true, site: true, passportName: true, nameKana: true, status: true, startDate: true, startTime: true, checkin: { select: { completedAt: true } } }
   });
   return findCandidates(bookings, { phone, now });
 }
 
-/** 전화번호로 찾은 후보 수와, 다음 화면에서 물을 성의 글자(시작이 가장 빠른 예약 기준). 예약 정보는 돌려주지 않음 */
+/** 전화번호로 찾은 후보 수와, 다음 화면에서 물을 성의 글자(맨 앞 예약 기준). 예약 정보는 돌려주지 않음 */
 export async function lookupByPhone(phone, now = new Date()) {
   const candidates = await candidatesForPhone(phone, now);
   return { count: candidates.length, nameKind: candidates.length > 0 ? nameKindOf(candidates[0]) : null };

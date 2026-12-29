@@ -18,7 +18,6 @@ function TermsSheet({ pdf, t, onClose }) {
 }
 
 export function AgreeScreen({ state, t, actions }) {
-  const [readingTerms, setReadingTerms] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [signed, setSigned] = useState(false);
   const padRef = useRef(null);
@@ -35,7 +34,7 @@ export function AgreeScreen({ state, t, actions }) {
         ))}
       </ol>
       <div className="mt-6 flex flex-col gap-2">
-        <button type="button" className={secondaryButton} onClick={() => setReadingTerms(true)}>{t.termsPdf}</button>
+        <button type="button" className={secondaryButton} onClick={() => actions.setField('readingTerms', true)}>{t.termsPdf}</button>
         <p className="text-lg text-black/60">{t.termsPdfNote}</p>
       </div>
       <label className="mt-8 flex items-center gap-5 text-2xl font-semibold">
@@ -52,7 +51,7 @@ export function AgreeScreen({ state, t, actions }) {
           {state.busy ? t.saving : t.agreeSubmit}
         </button>
       </div>
-      {readingTerms && <TermsSheet pdf={termsFor(state.lang).pdf} t={t} onClose={() => setReadingTerms(false)} />}
+      {state.readingTerms && <TermsSheet pdf={termsFor(state.lang).pdf} t={t} onClose={() => actions.setField('readingTerms', false)} />}
     </section>
   );
 }

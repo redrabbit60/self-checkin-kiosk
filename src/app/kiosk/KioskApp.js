@@ -5,7 +5,7 @@ import { MESSAGES } from '@/lib/kiosk/messages';
 import { buildSubmission, previewUrlsOf } from '@/lib/kiosk/guestForm';
 import { isUsablePhone } from '@/lib/kiosk/lookup';
 import { FIRST_STEP, nextStep } from '@/lib/kiosk/steps';
-import { IDLE_MS, IDLE_WARNING_MS, POLL_INTERVAL_MS, interpretStateResponse, isIdleExempt } from '@/lib/kiosk/waiting';
+import { IDLE_MS, IDLE_WARNING_MS, POLL_INTERVAL_MS, idleLimitOf, interpretStateResponse, isCheckinClosed, isIdleExempt } from '@/lib/kiosk/waiting';
 import IdleWarning from './IdleWarning';
 import TopBar from './TopBar';
 import { INITIAL_STATE, kioskReducer } from './state';
@@ -49,8 +49,10 @@ export default function KioskApp() {
       idleTimer.current = setTimeout(next, ms);
     };
     let warned = false;
+    let touchedAt = Date.now();
     const arm = () => {
       warned = false;
+      touchedAt = Date.now();
       setIdleWarning(false);
       wait(IDLE_MS, onIdle);
     };
@@ -61,6 +63,8 @@ export default function KioskApp() {
     const onIdle = () => {
       // 결제 대기 중이면 지우지 않고 다시 잼 (대기가 끊기면 다음 만기에 지움)
       if (isIdleExempt(stateRef.current)) return arm();
+      const left = idleLimitOf(stateRef.current) - (Date.now() - touchedAt);
+      if (left > 0) return wait(left, onIdle);
       if (stateRef.current.step === FIRST_STEP) return restart();
       warned = true;
       setIdleWarning(true);
@@ -108,6 +112,7 @@ export default function KioskApp() {
 
   // 서버의 답으로 화면을 바꿀 때 씀: 그 사이에 처음 화면으로 돌아갔으면 버려짐
   const reply = (action) => dispatch({ ...action, visit: state.visit });
+  const failureText = (result) => (isCheckinClosed(result) ? t.paymentExpiredTitle : t.errorNetwork);
 
   const actions = {
     reset,
@@ -154,6 +159,7 @@ export default function KioskApp() {
         const data = await response.json().catch(() => ({}));
         if (response.status === 401 && data?.error?.startsWith('kiosk_')) return window.location.reload();
         if (data.success) photoId = data.photoId;
+        else if (isCheckinClosed({ status: response.status, data })) reply({ type: 'fail', error: t.paymentExpiredTitle });
       } catch {
         // 네트워크 오류: photoId 가 null 인 채로 실패 표시
       }
@@ -163,8 +169,8 @@ export default function KioskApp() {
       if (state.busy) return;
       dispatch({ type: 'busy' });
       try {
-        const { data } = await postJson('/api/kiosk/id-cards', { token: state.token, guests: buildSubmission(state.guests) });
-        if (!data.success) return reply({ type: 'fail', error: t.errorNetwork });
+        const result = await postJson('/api/kiosk/id-cards', { token: state.token, guests: buildSubmission(state.guests) });
+        if (!result.data.success) return reply({ type: 'fail', error: failureText(result) });
         reply({ type: 'go', to: 'agree' });
       } catch {
         reply({ type: 'fail', error: t.errorNetwork });
@@ -174,8 +180,8 @@ export default function KioskApp() {
       if (state.busy) return;
       dispatch({ type: 'busy' });
       try {
-        const { data } = await postJson('/api/kiosk/agree', { token: state.token, accepted: true, signature });
-        if (!data.success) return reply({ type: 'fail', error: t.errorNetwork });
+        const result = await postJson('/api/kiosk/agree', { token: state.token, accepted: true, signature });
+        if (!result.data.success) return reply({ type: 'fail', error: failureText(result) });
         reply({ type: 'go', to: 'payment' });
       } catch {
         reply({ type: 'fail', error: t.errorNetwork });

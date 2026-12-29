@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findCandidates, isUsablePhone, lookupDates, matchSurname, nameKindOf, passportSurname } from './lookup.js';
+import { findCandidates, isUsablePhone, lookupDates, matchSurname, nameKindOf } from './lookup.js';
 
 // 2026-12-14 08:30 JST = 2026-12-13 23:30 UTC
 const NOW = new Date('2026-12-13T23:30:00Z');
@@ -43,10 +43,20 @@ test('숫자가 너무 적은 입력은 아무 예약과도 맞추지 않음', (
   assert.deepEqual(findCandidates([booking({ phone: '1234567' })], { phone: '1234567', now: NOW }), []);
 });
 
-test('성은 여권 영문명의 첫 단어', () => {
-  assert.equal(passportSurname('  kim   minjun '), 'KIM');
-  assert.equal(passportSurname(''), '');
-  assert.equal(passportSurname(undefined), '');
+test('한 사람이 두 건을 예약하면, 체크인이 끝난 예약은 뒤로 가서 두 번째 예약으로 이어짐', () => {
+  const completed = { completedAt: new Date('2026-12-14T01:00:00Z') };
+  const bookings = [
+    booking({ id: 1, startTime: '10:00', status: '이용중', checkin: completed }),
+    booking({ id: 2, startTime: '14:00', checkin: null }),
+    booking({ id: 3, startTime: '12:00', checkin: { completedAt: null } })
+  ];
+  assert.deepEqual(findCandidates(bookings, { phone: '01012345678', now: NOW }).map((b) => b.id), [3, 2, 1]);
+});
+
+test('영문명을 띄어 쓰지 않은 예약은 앞에서 2글자 이상 맞을 때', () => {
+  const joined = [booking({ passportName: 'kimminjun' })];
+  for (const surname of ['KIM', 'kim', 'KIMMINJUN']) assert.equal(matchSurname(joined, surname).length, 1, surname);
+  for (const surname of ['K', 'MINJUN', 'LEE', '']) assert.equal(matchSurname(joined, surname).length, 0, surname);
 });
 
 test('성 확인: 대소문자·공백은 무시하고, 여러 건이면 성이 맞는 건만', () => {
@@ -61,7 +71,7 @@ test('이름(성 아님)이나 일부만 쳐서는 맞지 않음, 빈 성은 어
   assert.deepEqual(matchSurname(candidates, 'MINJUN'), []);
   assert.deepEqual(matchSurname(candidates, 'KI'), []);
   assert.deepEqual(matchSurname(candidates, '   '), []);
-  assert.deepEqual(matchSurname([booking({ passportName: '' })], ''), []);
+  for (const passportName of ['', undefined]) assert.deepEqual(matchSurname([booking({ passportName })], ''), []);
 });
 
 const jpBooking = (over) => booking({ site: 'jp', phone: '090-1234-5678', passportName: '', nameKana: 'ヤマダ タロウ', ...over });

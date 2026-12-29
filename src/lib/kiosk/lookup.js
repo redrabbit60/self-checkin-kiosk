@@ -4,8 +4,8 @@ import { normalizeKana, normalizePhoneForCompare } from '../customerValidation.j
 // 키오스크로 찾을 수 있는 예약 상태. 시작 시각이 지나면 autoUpdateBookingStatuses 가 '이용중'으로 바꾸므로, 늦게 온 손님도 찾도록 '이용중'도 넣음
 export const LOOKUP_STATUSES = ['예약완료', '이용중'];
 export const MIN_PHONE_DIGITS = 8;
-// 후리가나를 성과 이름 사이에 띄어 쓰지 않은 예약은 앞부분으로 맞춰 보는데, 그때 필요한 글자 수
-const MIN_KANA_PREFIX = 2;
+// 성과 이름 사이를 띄어 쓰지 않은 예약은 앞부분으로 맞춰 보는데, 그때 필요한 글자 수
+const MIN_SURNAME_PREFIX = 2;
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -30,29 +30,25 @@ export function isUsablePhone(phone) {
 
 /**
  * 후보 예약: 전화번호가 같고, 상태가 '예약완료'·'이용중', 시작일이 오늘 또는 내일
- * 시작 일시순으로 돌려줌
- * @param {Array<{phone: string, status: string, startDate: string, startTime?: string}>} bookings
+ * 체크인이 끝나지 않은 예약이 앞, 그 안에서 시작 일시순 (한 사람이 두 건을 예약하면 두 번째 예약으로 이어지게)
+ * @param {Array<{phone: string, status: string, startDate: string, startTime?: string, checkin?: {completedAt: Date | null} | null}>} bookings
  * @param {{phone: string, now: Date}} input
  */
 export function findCandidates(bookings, { phone, now }) {
   if (!isUsablePhone(phone)) return [];
   const wanted = normalizePhoneForCompare(phone);
   const { today, tomorrow } = lookupDates(now);
+  const sortKey = (b) => `${b.checkin?.completedAt ? 1 : 0} ${b.startDate} ${b.startTime || ''}`;
   return bookings
     .filter((b) => LOOKUP_STATUSES.includes(b.status)
       && (b.startDate === today || b.startDate === tomorrow)
       && normalizePhoneForCompare(b.phone) === wanted)
-    .sort((a, b) => `${a.startDate} ${a.startTime || ''}`.localeCompare(`${b.startDate} ${b.startTime || ''}`));
+    .sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
 }
 
 // 대문자·앞뒤 공백 정리·연속 공백 하나로 (전각 영문은 반각으로)
 function normalizeLatin(value) {
   return String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toUpperCase();
-}
-
-/** 여권 영문명(passportName)의 첫 단어 = 성 */
-export function passportSurname(passportName) {
-  return normalizeLatin(passportName).split(' ')[0] || '';
 }
 
 /**
@@ -63,19 +59,17 @@ export function nameKindOf(booking) {
   return booking.site === 'jp' && booking.nameKana ? 'kana' : 'latin';
 }
 
+// 예약한 이름의 첫 단어 = 성
 function isSurnameOf(booking, surname) {
-  if (nameKindOf(booking) === 'latin') {
-    const wanted = normalizeLatin(surname);
-    return wanted !== '' && passportSurname(booking.passportName) === wanted;
-  }
-  const wanted = normalizeKana(surname);
-  const [bookedSurname, givenName] = normalizeKana(booking.nameKana).split(' ');
+  const [normalize, bookedName] = nameKindOf(booking) === 'kana' ? [normalizeKana, booking.nameKana] : [normalizeLatin, booking.passportName];
+  const wanted = normalize(surname);
+  const [bookedSurname, givenName] = normalize(bookedName).split(' ');
   if (givenName) return bookedSurname === wanted;
-  return wanted.length >= MIN_KANA_PREFIX && bookedSurname.startsWith(wanted);
+  return wanted.length >= MIN_SURNAME_PREFIX && bookedSurname.startsWith(wanted);
 }
 
 /**
- * 입력한 성과 맞는 후보. 여러 건이면 성이 맞는 건만 남김 (같은 성이 여러 건이면 시작이 빠른 예약이 앞)
+ * 입력한 성과 맞는 후보. 여러 건이면 성이 맞는 건만 남김 (순서는 findCandidates 그대로)
  * 성이 비어 있으면 어느 것과도 맞추지 않음
  */
 export function matchSurname(candidates, surname) {
