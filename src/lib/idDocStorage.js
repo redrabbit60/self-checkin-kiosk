@@ -6,7 +6,7 @@
  */
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { checkStorageMatchesDatabase } from './storageGuard.js';
+import { createMemoryStorage } from './demo/memoryStorage.js';
 
 export const ID_DOC_BUCKET = 'id-docs';
 export const SIGNED_URL_SECONDS = 5 * 60;
@@ -105,22 +105,19 @@ export function createIdDocStore(storage) {
   };
 }
 
-function supabaseStorage() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error('Supabase Storage 가 설정되어 있지 않습니다.');
-  // 로컬 서버(DB=개발)가 다른 프로젝트의 Storage 에 쓰지 않도록, DB 와 같은 프로젝트일 때만 씀
-  const guard = checkStorageMatchesDatabase(url);
-  if (!guard.ok) throw new Error(guard.message);
-  return createClient(url, key).storage;
+// Supabase 가 설정되어 있으면 그 Storage, 없으면 메모리의 대역 (서버를 다시 켜면 사진도 사라짐). 버킷 확인·이름 규칙은 어느 쪽이든 같음
+function storageFromEnv(env = process.env) {
+  const url = env.SUPABASE_URL;
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (url && key) return createClient(url, key).storage;
+  if (env.NODE_ENV === 'production') throw new Error('Supabase Storage 가 설정되어 있지 않습니다.');
+  return createMemoryStorage();
 }
 
-let defaultStore = null;
-
-/** 환경 설정으로 만든 저장소 (설정이 없거나 DB 와 다른 프로젝트면 throw) */
+/** 환경 설정으로 만든 저장소. 개발 서버가 코드를 다시 읽어도 같은 저장소를 쓰도록 globalThis 에 둠 */
 export function getIdDocStore() {
-  defaultStore ??= createIdDocStore(supabaseStorage());
-  return defaultStore;
+  globalThis.__idDocStore ??= createIdDocStore(storageFromEnv());
+  return globalThis.__idDocStore;
 }
 
 /** getIdDocStore 와 같되, 설정이 없으면 null (파기 작업이 Storage 없는 환경에서도 돌도록) */

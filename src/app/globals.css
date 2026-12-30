@@ -1,0 +1,21 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-graphite: #2e2e2e;
+  --color-mint: #00788c;
+  --color-sea-wash: #e2f5f6;
+  --color-ink-black: #08090a;
+  --color-mist-gray: #f2f2f2;
+  --color-cloud-gray: #dddddd;
+  --color-error: #c4291c;
+}
+
+body {
+  background: #fff;
+  color: #000;
+  color-scheme: light;
+  font-family: Inter, 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Hiragino Sans', 'Malgun Gothic', 'Yu Gothic', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}

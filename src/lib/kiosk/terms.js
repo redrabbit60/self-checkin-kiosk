@@ -1,5 +1,5 @@
 // 키오스크에서 동의받는 약관의 판과 파일. 판은 동의 기록의 termsVersion 에 들어감
-// 두 PDF 는 같은 약관의 일본어 원문과 한국어 번역. PDF 를 바꾸면 판도 바꿔야 함 (terms.test.mjs 가 확인)
+// 두 파일은 같은 견본 약관의 일본어 원문과 한국어 번역 (public/terms). 내용을 바꾸면 판도 올림
 import { termsPdfHrefFor } from '../siteFeatures.js';
 
 const JAPANESE = { version: 'terms-ja-v1', pdf: termsPdfHrefFor('jp') };
