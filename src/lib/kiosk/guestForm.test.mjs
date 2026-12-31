@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { INITIAL_GUESTS, buildSubmission, canSubmitGuests, isUploading, newGuest, previewUrlsOf, updateGuests } from './guestForm.js';
+import { INITIAL_GUESTS, buildSubmission, canSubmitGuests, isUploading, missingFields, newGuest, previewUrlsOf, updateGuests } from './guestForm.js';
 import { MAX_GUESTS } from './guests.js';
 
 const apply = (guests, ...changes) => changes.reduce(updateGuests, guests);
@@ -66,6 +66,13 @@ test('보낼 수 있는 때: 이름·종류·필요한 사진이 모두 올라�
   const retaking = updateGuests([jp], { type: 'photoStart', key: '1', slot: 'jp_id_card', nonce: 9, previewUrl: 'blob:9' });
   assert.equal(isUploading(retaking), true);
   assert.equal(canSubmitGuests(retaking), false, '다시 찍어 올리는 중에는 보낼 수 없음');
+});
+
+test('남은 항목: 넣은 것부터 빠지고, 종류를 고르면 그 종류의 사진이 나타남', () => {
+  assert.deepEqual(missingFields(newGuest('1')), ['name', 'kind']);
+  assert.deepEqual(missingFields(readyGuest('1', 'Kim', 'kr', { support_doc: 'a.jpg' })), ['kr_id_card', 'passport']);
+  assert.deepEqual(missingFields(readyGuest('1', 'Kim', 'jp', { jp_id_card: null })), ['jp_id_card'], '올리지 못한 사진은 남은 것으로 침');
+  assert.deepEqual(missingFields(readyGuest('1', 'Kim', 'jp', { jp_id_card: 'a.jpg' })), []);
 });
 
 test('서버로 보내는 모양: 미리보기 주소 없이 이름(대문자)·종류·사진 ID 만', () => {

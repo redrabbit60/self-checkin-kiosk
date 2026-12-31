@@ -31,7 +31,7 @@ export default async function DemoStaffPage() {
         {checkins.map((checkin) => {
           const step = deriveStep(checkin);
           return (
-            <li key={checkin.id} className="flex items-center justify-between gap-4 rounded-xl border border-cloud-gray p-5">
+            <li key={checkin.id} className="flex items-center justify-between gap-4 rounded-xl border border-line p-5">
               <div>
                 <p className="font-semibold">受付 {checkin.id}・{STEP_LABEL[step]}</p>
                 <p className="mt-1 text-sm text-black/60">ご利用者 {parseGuests(checkin.guestsJson).length} 名・予約金額 ¥{checkin.booking.totalPriceJpy.toLocaleString('en-US')}</p>
@@ -39,7 +39,7 @@ export default async function DemoStaffPage() {
               {step === 'payment' && (
                 <form action={complete}>
                   <input type="hidden" name="id" value={checkin.id} />
-                  <button type="submit" className="rounded bg-ink-black px-5 py-3 text-sm font-semibold text-white">支払いを受け取った</button>
+                  <button type="submit" className="rounded bg-brand px-5 py-3 text-sm font-semibold text-white">支払いを受け取った</button>
                 </form>
               )}
             </li>

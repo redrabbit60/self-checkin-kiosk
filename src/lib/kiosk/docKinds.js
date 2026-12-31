@@ -2,11 +2,12 @@
 // 직원이 서류 규칙을 바꿀 때는 이 표만 고침. 문구는 messages.js 의 labelKey 로 찾음
 
 // 사진 한 장의 자리(slot). 파일 이름에도 들어가므로 소문자와 밑줄만 씀
+// ratio: 카메라 화면에 그리는 안내선의 가로세로 비 (카드 85.6×54mm, 여권 125×88mm)
 export const SLOTS = {
-  jp_id_card: { labelKey: 'slotJpIdCard' },
-  kr_id_card: { labelKey: 'slotKrIdCard' },
-  support_doc: { labelKey: 'slotSupportDoc' },
-  passport: { labelKey: 'slotPassport' }
+  jp_id_card: { labelKey: 'slotJpIdCard', ratio: 1.585 },
+  kr_id_card: { labelKey: 'slotKrIdCard', ratio: 1.585 },
+  support_doc: { labelKey: 'slotSupportDoc', ratio: 1.42 },
+  passport: { labelKey: 'slotPassport', ratio: 1.42 }
 };
 
 export const DOC_KINDS = {

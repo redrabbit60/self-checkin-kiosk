@@ -1,9 +1,13 @@
 'use client';
 
+import { Delete } from 'lucide-react';
 import { KEY, KEYBOARD_ROWS, pressKey } from '@/lib/kiosk/keyboard';
 
-const letterKey = 'h-16 rounded-xl border border-cloud-gray bg-mist-gray text-2xl font-semibold active:bg-cloud-gray';
-const controlKey = 'h-16 flex-1 rounded-xl border border-cloud-gray text-lg font-semibold active:bg-mist-gray';
+export const letterKey = 'rounded-control bg-surface-soft font-medium text-title active:bg-brand active:text-white';
+export const controlKey = 'flex items-center justify-center gap-2.5 rounded-control border-2 border-line bg-white text-note font-medium text-title active:bg-surface-light';
+
+// 한 줄에 10칸. 열 개가 안 되는 줄은 같은 크기로 가운데에 모음
+const KEY_WIDTH = 'w-[calc((100%-4.5rem)/10)]';
 
 /**
  * 화면 안의 자판
@@ -12,26 +16,27 @@ const controlKey = 'h-16 flex-1 rounded-xl border border-cloud-gray text-lg font
  */
 export default function Keyboard({ layout, value, maxLength, withSpace = false, onChange, t }) {
   const press = (key) => onChange(pressKey(value, key).slice(0, maxLength));
+  const control = `${controlKey} h-18 flex-1`;
   return (
     <div className="flex flex-col gap-2">
       {KEYBOARD_ROWS[layout].map((row, index) => (
-        <div key={index} className="grid grid-cols-10 gap-2">
+        <div key={index} className="flex justify-center gap-2">
           {row.map((char, column) => (char
-            ? <button key={char} type="button" className={letterKey} onClick={() => press(char)}>{char}</button>
-            : <span key={column} />))}
+            ? <button key={char} type="button" className={`${letterKey} ${KEY_WIDTH} h-20 text-h3`} onClick={() => press(char)}>{char}</button>
+            : <span key={column} className={KEY_WIDTH} />))}
         </div>
       ))}
+      {layout === 'kana' && (
+        <div className="flex gap-2">
+          <button type="button" className={control} onClick={() => press(KEY.VOICED)}>濁点 ゛</button>
+          <button type="button" className={control} onClick={() => press(KEY.SEMI_VOICED)}>半濁点 ゜</button>
+          <button type="button" className={control} onClick={() => press(KEY.SMALL)}>小文字 ャ</button>
+        </div>
+      )}
       <div className="flex gap-2">
-        {layout === 'kana' && (
-          <>
-            <button type="button" className={controlKey} onClick={() => press(KEY.VOICED)}>濁点 ゛</button>
-            <button type="button" className={controlKey} onClick={() => press(KEY.SEMI_VOICED)}>半濁点 ゜</button>
-            <button type="button" className={controlKey} onClick={() => press(KEY.SMALL)}>小文字 ャ</button>
-          </>
-        )}
-        {withSpace && <button type="button" className={controlKey} onClick={() => press(KEY.SPACE)}>{t.keySpace}</button>}
-        <button type="button" className={controlKey} onClick={() => press(KEY.CLEAR)}>{t.keypadClear}</button>
-        <button type="button" className={controlKey} onClick={() => press(KEY.DELETE)}>{t.keypadDelete}</button>
+        <button type="button" className={control} onClick={() => press(KEY.CLEAR)}>{t.keypadClear}</button>
+        {withSpace && <button type="button" className={`${control} !flex-[2]`} onClick={() => press(KEY.SPACE)}>{t.keySpace}</button>}
+        <button type="button" className={control} onClick={() => press(KEY.DELETE)}><Delete aria-hidden className="size-7" />{t.keypadDelete}</button>
       </div>
     </div>
   );

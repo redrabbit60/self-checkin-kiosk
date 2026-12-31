@@ -21,9 +21,9 @@ const ROOT_FONT_SIZE = 'clamp(12px, min(2.2222vw, 1.25vh), 24px)';
 
 export default function KioskLayout({ children }) {
   return (
-    <html lang="ko" className={`${FONT_VARIABLES} h-full antialiased has-[[aria-modal=true]]:overflow-hidden`} style={{ fontSize: ROOT_FONT_SIZE }}>
-      <body className="min-h-full select-none touch-pan-x touch-pan-y">
-        <main className="theme-light mx-auto flex min-h-dvh w-full max-w-[45rem] flex-col px-10 py-12">{children}</main>
+    <html lang="ko" className={`${FONT_VARIABLES} h-full antialiased`} style={{ fontSize: ROOT_FONT_SIZE }}>
+      <body className="select-none touch-pan-x touch-pan-y bg-surface-light">
+        <main className="mx-auto flex h-dvh w-full max-w-[45rem] flex-col bg-white">{children}</main>
       </body>
     </html>
   );

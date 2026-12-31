@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LANGUAGES, MESSAGES } from './messages.js';
-import { formatDateTime, formatJpy } from './format.js';
+import { formatDateTime, formatJpy, groupPhoneDigits } from './format.js';
 
 test('3개 언어가 같은 키를 가짐', () => {
   const keys = (lang) => Object.keys(MESSAGES[lang]).sort();
@@ -30,6 +30,14 @@ test('날짜·금액 표시', () => {
   assert.equal(formatDateTime('en', '2026-12-14', '10:00'), 'Dec 14, 10:00');
   assert.equal(formatDateTime('ko', 'bad', '10:00'), '');
   assert.equal(formatJpy(45600), '¥45,600');
+});
+
+test('입력 중인 전화번호를 띄어 보임', () => {
+  assert.equal(groupPhoneDigits(''), '');
+  assert.equal(groupPhoneDigits('090'), '090');
+  assert.equal(groupPhoneDigits('0901'), '090 1');
+  assert.equal(groupPhoneDigits('09012345678'), '090 1234 5678');
+  assert.equal(groupPhoneDigits('0901234567890'), '090 1234 5678 90');
 });
 
 test('서류 종류·사진 자리의 문구가 3개 언어에 모두 있음', async () => {

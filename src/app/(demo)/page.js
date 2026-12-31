@@ -22,7 +22,7 @@ export default function DemoHome() {
       <ul className="mt-8 flex flex-col gap-3">
         {PAGES.map(([href, name, note]) => (
           <li key={href}>
-            <Link href={href} className="block rounded-xl border border-cloud-gray p-5 hover:bg-mist-gray">
+            <Link href={href} className="block rounded-xl border border-line p-5 hover:bg-surface-soft">
               <span className="text-lg font-semibold">{name}</span>
               <span className="mt-1 block text-sm text-black/60">{note}</span>
             </Link>
@@ -32,7 +32,7 @@ export default function DemoHome() {
       <h2 className="mt-10 text-xl font-bold">見本の予約</h2>
       <table className="mt-3 w-full text-left text-sm">
         <thead className="text-black/60"><tr><th className="py-2">言葉</th><th>電話番号</th><th>姓</th></tr></thead>
-        <tbody>{GUESTS.map(([lang, phone, surname]) => <tr key={phone} className="border-t border-cloud-gray"><td className="py-2">{lang}</td><td>{phone}</td><td>{surname}</td></tr>)}</tbody>
+        <tbody>{GUESTS.map(([lang, phone, surname]) => <tr key={phone} className="border-t border-line"><td className="py-2">{lang}</td><td>{phone}</td><td>{surname}</td></tr>)}</tbody>
       </table>
       <p className="mt-6 text-sm text-black/60">キオスクのログイン：{DEMO_KIOSK_ACCOUNT.username} / {DEMO_KIOSK_ACCOUNT.password}</p>
     </>
