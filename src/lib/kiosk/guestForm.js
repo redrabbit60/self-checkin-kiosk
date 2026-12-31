@@ -1,7 +1,7 @@
 // 신분증 화면의 입력 상태와 그 변경 (순수 함수: 화면·테스트 공용. React 와 서버를 모름)
 //   guest: { key, name, kind, photos: { [slot]: { nonce, previewUrl, photoId, status } } }
 //   photo.status: 'uploading' | 'ok' | 'error'. previewUrl 은 기기 안에서 만든 미리보기 주소 (서버에서 다시 받지 않음)
-import { requiredSlots } from './docKinds.js';
+import { isKind, requiredSlots } from './docKinds.js';
 import { MAX_GUESTS, isValidName, normalizeName } from './guests.js';
 
 export const newGuest = (key) => ({ key, name: '', kind: null, photos: {} });
@@ -55,10 +55,14 @@ export function updateGuests(guests, change) {
   }
 }
 
-export function isGuestReady(guest) {
-  const slots = requiredSlots(guest.kind);
-  return isValidName(normalizeName(guest.name)) && slots.length > 0 && slots.every((slot) => guest.photos[slot]?.status === 'ok');
+/** 아직 남은 항목: 'name' | 'kind' | 사진 자리(slot). 비어 있으면 다 넣은 것 */
+export function missingFields(guest) {
+  const missing = isValidName(normalizeName(guest.name)) ? [] : ['name'];
+  if (!isKind(guest.kind)) return [...missing, 'kind'];
+  return [...missing, ...requiredSlots(guest.kind).filter((slot) => guest.photos[slot]?.status !== 'ok')];
 }
+
+export const isGuestReady = (guest) => missingFields(guest).length === 0;
 
 export const isUploading = (guests) => guests.some((d) => Object.values(d.photos).some((p) => p.status === 'uploading'));
 

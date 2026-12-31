@@ -12,7 +12,7 @@ export function AdminLangProvider({ children }) {
     <AdminLangContext value={{ lang }}>
       <div className="flex justify-end gap-2 p-4">
         {[['JP', '日本語'], ['KR', '한국어']].map(([code, label]) => (
-          <button key={code} type="button" aria-pressed={lang === code} onClick={() => setLang(code)} className={`rounded px-3 py-1.5 text-sm font-semibold ${lang === code ? 'bg-ink-black text-white' : 'bg-mist-gray'}`}>{label}</button>
+          <button key={code} type="button" aria-pressed={lang === code} onClick={() => setLang(code)} className={`rounded px-3 py-1.5 text-sm font-semibold ${lang === code ? 'bg-brand text-white' : 'bg-surface-soft'}`}>{label}</button>
         ))}
       </div>
       {children}

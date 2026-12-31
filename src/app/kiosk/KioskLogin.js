@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { STAFF_TEXT } from '@/lib/kiosk/messages';
+import { Alert, primaryButton } from './ui';
 
 // 직원이 키오스크를 세팅할 때 한 번만 보는 화면. 로그인하면 90일 동안 유지됨
 export default function KioskLogin() {
@@ -31,23 +33,24 @@ export default function KioskLogin() {
     setBusy(false);
   }
 
-  const field = 'h-16 w-full rounded border border-cloud-gray px-5 text-xl outline-none focus:border-mint select-text';
+  const field = 'h-18 w-full rounded-control border-2 border-line bg-white px-5 text-h4 text-title outline-none focus:border-brand select-text';
   return (
-    <form onSubmit={submit} className="my-auto flex flex-col gap-6">
-      <h1 className="text-3xl font-bold">{STAFF_TEXT.loginTitle}</h1>
-      <p className="text-base text-black/60">{STAFF_TEXT.loginHint}</p>
-      <label className="flex flex-col gap-2 text-base font-semibold">
+    <form onSubmit={submit} className="my-auto flex flex-col gap-7 px-10 py-12">
+      <Image src="/logo.svg" alt="" width={72} height={72} className="size-18" />
+      <h1 className="text-h3 font-bold text-title">{STAFF_TEXT.loginTitle}</h1>
+      <div className="flex flex-col gap-2 text-note text-subtle">
+        {STAFF_TEXT.loginHint.map(({ lang, text }) => <p key={lang} lang={lang}>{text}</p>)}
+      </div>
+      <label className="flex flex-col gap-2.5 text-h5 text-body">
         {STAFF_TEXT.loginId}
         <input className={field} value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" autoComplete="username" autoCorrect="off" />
       </label>
-      <label className="flex flex-col gap-2 text-base font-semibold">
+      <label className="flex flex-col gap-2.5 text-h5 text-body">
         {STAFF_TEXT.password}
         <input className={field} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
       </label>
-      {failed && <p role="alert" className="text-base font-medium text-error">{STAFF_TEXT.failed}</p>}
-      <button type="submit" disabled={busy || !username || !password} className="h-16 rounded bg-ink-black text-xl font-semibold text-white disabled:opacity-40">
-        {STAFF_TEXT.submit}
-      </button>
+      {failed && <Alert tone="error" role="alert">{STAFF_TEXT.failed}</Alert>}
+      <button type="submit" disabled={busy || !username || !password} className={primaryButton}>{STAFF_TEXT.submit}</button>
     </form>
   );
 }

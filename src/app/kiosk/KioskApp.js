@@ -12,8 +12,6 @@ import { INITIAL_STATE, kioskReducer } from './state';
 import { SCREENS, HandoffScreen } from './screens';
 
 const RESUME_STEPS = ['payment', 'done'];
-// globals.css 의 word-break: keep-all 은 한국어용이라, 일본어 문장은 줄이 바뀌지 않아 칸을 넘침
-const JAPANESE_LINE_BREAK = '[word-break:auto-phrase] wrap-anywhere';
 
 async function postJson(url, body) {
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -206,8 +204,9 @@ export default function KioskApp() {
 
   const Screen = SCREENS[state.step] || HandoffScreen;
   return (
-    <div lang={state.lang || 'ko'} className={`flex flex-1 flex-col ${state.lang === 'ja' ? JAPANESE_LINE_BREAK : ''}`}>
-      <TopBar step={state.step} t={t} onRestart={reset} />
+    <div lang={state.lang || 'ko'} className="flex min-h-0 flex-1 flex-col">
+      {/* key: 묻는 창이 열린 채로 처음 화면에 돌아가도, 다음 손님에게 남지 않게 함 */}
+      {state.step !== FIRST_STEP && <TopBar key={state.visit} step={state.step} t={t} confirmRestart={Boolean(state.token)} onRestart={reset} />}
       <Screen state={state} t={t} actions={actions} />
       {idleWarning && <IdleWarning t={t} />}
     </div>

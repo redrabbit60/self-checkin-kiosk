@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useImperativeHandle, useRef } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Signature } from 'lucide-react';
 import { isSignatureDrawn } from '@/lib/kiosk/signature';
 import { smallButton } from './ui';
 
@@ -12,6 +13,7 @@ export default function SignaturePad({ padRef, onValidChange, label, clearLabel 
   const canvasRef = useRef(null);
   const strokesRef = useRef([]);
   const drawingRef = useRef(false);
+  const [empty, setEmpty] = useState(true);
 
   const paintBackground = () => {
     const canvas = canvasRef.current;
@@ -23,6 +25,7 @@ export default function SignaturePad({ padRef, onValidChange, label, clearLabel 
   const clear = () => {
     strokesRef.current = [];
     paintBackground();
+    setEmpty(true);
     onValidChange(false);
   };
 
@@ -37,7 +40,7 @@ export default function SignaturePad({ padRef, onValidChange, label, clearLabel 
     ctx.lineWidth = 4;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#111';
+    ctx.strokeStyle = '#121619';
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, width, height);
   }, []);
@@ -52,6 +55,7 @@ export default function SignaturePad({ padRef, onValidChange, label, clearLabel 
   const onPointerDown = (event) => {
     event.currentTarget.setPointerCapture(event.pointerId);
     drawingRef.current = true;
+    setEmpty(false);
     strokesRef.current.push([pointOf(event)]);
   };
 
@@ -75,21 +79,27 @@ export default function SignaturePad({ padRef, onValidChange, label, clearLabel 
   };
 
   return (
-    <div className="relative">
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label={label}
-        className="h-72 w-full touch-none rounded border-2 border-ink-black bg-white"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endStroke}
-        onPointerCancel={endStroke}
-      />
-      <p className="pointer-events-none absolute left-6 top-4 text-xl font-semibold text-black/30">{label}</p>
-      <button type="button" onClick={clear} className={`${smallButton} absolute right-4 top-4 bg-white`}>
-        {clearLabel}
-      </button>
+    <div>
+      <div className="mb-2 flex items-center justify-between gap-4">
+        <p className="text-h5 text-body">{label}</p>
+        <button type="button" onClick={clear} disabled={empty} className={`${smallButton} !h-12 disabled:invisible`}>{clearLabel}</button>
+      </div>
+      <div className="relative">
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label={label}
+          className="h-56 w-full touch-none rounded-control border-2 border-line-strong bg-white"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endStroke}
+          onPointerCancel={endStroke}
+        />
+        {/* 쓰는 자리의 안내선. 화면에만 있고 서명 그림에는 들어가지 않음 */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-8 bottom-12 flex items-end gap-4 border-b-2 border-line pb-2 text-line">
+          {empty && <Signature className="size-14" strokeWidth={1.5} />}
+        </div>
+      </div>
     </div>
   );
 }
